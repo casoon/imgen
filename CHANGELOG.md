@@ -116,6 +116,8 @@ All notable changes to this project are documented in this file. The format foll
   generation only with an explicit `backend: "cloud"`; failures are results with a stable error
   code, and every plan and job carries `cost_estimate` (unknown is `known: false`). See
   [MCP server](https://casoon.github.io/imgen/docs/reference/mcp/).
+- **CI:** a `CI` workflow runs `cargo fmt --check`, clippy with `-D warnings` and the tests
+  (`--locked`) on every pull request against `master` and on pushes to `master`.
 
 ### Changed
 
