@@ -1,0 +1,261 @@
+use std::path::PathBuf;
+
+#[cfg(any(feature = "http-api", feature = "mcp"))]
+use clap::Args;
+use clap::{Parser, Subcommand};
+
+use crate::convert::ConvertArgs;
+#[cfg(any(feature = "http-api", feature = "mcp"))]
+use crate::local::cli::LocalArgs;
+use crate::models::cmd::ModelsArgs;
+use crate::project::build_cmd::{ApplyArgs, GenerateArgs, InitArgs, PlanArgs, StatusArgs};
+use crate::project::cmd::ValidateArgs;
+use crate::project::export_cmd::ExportArgs;
+use crate::project::review_cmd::{ApproveArgs, RejectArgs, ReviewArgs, SelectArgs};
+
+pub use crate::project::DEFAULT_MODEL;
+
+/// Generate images via the Replicate API.
+#[derive(Parser, Debug)]
+#[command(version, about, args_conflicts_with_subcommands = true)]
+pub struct Cli {
+    /// Text prompt for image generation (ignored when --prompt-file is used).
+    pub prompt: Option<String>,
+
+    /// JSON file containing an array of jobs.
+    #[arg(long, value_name = "FILE")]
+    pub prompt_file: Option<PathBuf>,
+
+    /// Replicate model in "owner/name" format.
+    #[arg(long, default_value = DEFAULT_MODEL)]
+    pub model: String,
+
+    /// Output width in pixels.
+    #[arg(long, default_value_t = 1024)]
+    pub width: u32,
+
+    /// Output height in pixels.
+    #[arg(long, default_value_t = 768)]
+    pub height: u32,
+
+    /// Output file path (only used for single-prompt mode).
+    #[arg(long, default_value = "output.png")]
+    pub out: PathBuf,
+
+    /// Convert output to WebP with given quality (0-100). Omit value for default 80.
+    #[arg(long, default_missing_value = "80", num_args = 0..=1)]
+    pub webp: Option<f32>,
+
+    #[command(subcommand)]
+    pub command: Option<Command>,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum Command {
+    /// Manage local models (list, info, pull, verify, remove).
+    Models(ModelsArgs),
+    /// Create an example project (manifest, model catalog entry, .gitignore line).
+    Init(InitArgs),
+    /// Validate a project manifest (structure, references, models, licenses).
+    Validate(ValidateArgs),
+    /// Show what a build would create, update or skip, without running anything.
+    Plan(PlanArgs),
+    /// Build what the plan says is needed.
+    Apply(ApplyArgs),
+    /// Build one scene.
+    Generate(GenerateArgs),
+    /// Show built scenes and unfinished jobs.
+    Status(StatusArgs),
+    /// Compare the candidates of each scene (assessments, ranking, decisions).
+    Review(ReviewArgs),
+    /// Make a candidate the scene's image; optionally approve it.
+    Select(SelectArgs),
+    /// Approve the scene's current image, or take the approval back.
+    Approve(ApproveArgs),
+    /// Reject a candidate; it drops out of the ranking.
+    Reject(RejectArgs),
+    /// Export the selected images (optionally resized) with a storyboard manifest.
+    Export(ExportArgs),
+    /// Convert a JSON batch (--prompt-file) into a project manifest.
+    Convert(ConvertArgs),
+    /// Serve the local HTTP API (loopback unless IMGEN_API_TOKEN is set).
+    #[cfg(feature = "http-api")]
+    Serve(ServeArgs),
+    /// Serve MCP tools over stdio (plan, generate, job status, cancel).
+    #[cfg(feature = "mcp")]
+    Mcp(ServiceArgs),
+}
+
+/// What the servers work on. Clients name projects by id and never send file paths, so these
+/// arguments are the whole file access a client gets.
+#[cfg(any(feature = "http-api", feature = "mcp"))]
+#[derive(Args, Debug)]
+pub struct ServiceArgs {
+    /// Project directory or manifest the server may work on (repeatable) [default: .].
+    #[arg(long = "project", value_name = "DIR")]
+    pub projects: Vec<PathBuf>,
+
+    /// Model catalog [default: $IMGEN_CATALOG, ./imgen.catalog.json, ~/.imgen/catalog.json].
+    #[arg(long, value_name = "FILE")]
+    pub catalog: Option<PathBuf>,
+
+    #[command(flatten)]
+    pub local: LocalArgs,
+
+    /// Measured run times [default: $IMGEN_BENCHMARKS or imgen.benchmarks.json in the project].
+    #[arg(long, value_name = "FILE", help_heading = "Estimates")]
+    pub benchmarks: Option<PathBuf>,
+
+    /// Price list for cloud costs [default: $IMGEN_PRICES or imgen.prices.json in the project].
+    #[arg(long, value_name = "FILE", help_heading = "Estimates")]
+    pub prices: Option<PathBuf>,
+
+    /// Label under which local measurements are looked up [default: <os>-<arch>-<memory>gb].
+    #[arg(long, value_name = "LABEL", help_heading = "Estimates")]
+    pub hardware: Option<String>,
+}
+
+#[cfg(any(feature = "http-api", feature = "mcp"))]
+impl ServiceArgs {
+    pub fn registry(&self) -> anyhow::Result<crate::api::jobs::Registry> {
+        let mut registry = crate::api::jobs::Registry::new(
+            self.catalog.clone(),
+            self.local.clone(),
+            self.benchmarks.clone(),
+            self.prices.clone(),
+            self.hardware.clone(),
+        );
+        let projects = if self.projects.is_empty() {
+            vec![PathBuf::from(".")]
+        } else {
+            self.projects.clone()
+        };
+        for p in &projects {
+            registry.register(p)?;
+        }
+        Ok(registry)
+    }
+}
+
+/// Serve the local HTTP API.
+#[cfg(feature = "http-api")]
+#[derive(Args, Debug)]
+pub struct ServeArgs {
+    /// Address to listen on. Anything but loopback needs IMGEN_API_TOKEN (16+ characters).
+    #[arg(long, value_name = "ADDR", default_value = "127.0.0.1:8750")]
+    pub bind: std::net::SocketAddr,
+
+    #[command(flatten)]
+    pub service: ServiceArgs,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn webp_flag_defaults_to_80_without_value() {
+        let cli = Cli::parse_from(["imgen", "x", "--webp"]);
+        assert_eq!(cli.webp, Some(80.0));
+        assert_eq!(Cli::parse_from(["imgen", "x"]).webp, None);
+    }
+
+    #[test]
+    fn project_subcommands_parse_with_their_flags() {
+        let cli = Cli::parse_from([
+            "imgen", "plan", "p", "--json", "--force", "a", "--force", "b",
+        ]);
+        let Some(Command::Plan(a)) = cli.command else {
+            panic!("plan")
+        };
+        assert!(a.common.json);
+        assert_eq!(a.force, ["a", "b"]);
+        assert_eq!(a.common.path, PathBuf::from("p"));
+
+        let cli = Cli::parse_from(["imgen", "apply", "--dry-run", "--backend", "replicate"]);
+        let Some(Command::Apply(a)) = cli.command else {
+            panic!("apply")
+        };
+        assert!(a.dry_run);
+        assert_eq!(a.common.backend.as_deref(), Some("replicate"));
+        assert_eq!(a.common.path, PathBuf::from("."));
+
+        let cli = Cli::parse_from(["imgen", "generate", "harbor", "proj", "--force"]);
+        let Some(Command::Generate(g)) = cli.command else {
+            panic!("generate")
+        };
+        assert_eq!((g.scene.as_str(), g.force), ("harbor", true));
+        assert_eq!(g.common.path, PathBuf::from("proj"));
+
+        for args in [
+            vec!["imgen", "init"],
+            vec!["imgen", "status", "--json"],
+            vec!["imgen", "convert", "batch.json"],
+        ] {
+            assert!(Cli::try_parse_from(args).unwrap().command.is_some());
+        }
+        // Only the replicate backend can be chosen in a release build.
+        assert!(Cli::try_parse_from(["imgen", "apply", "--backend", "mock"]).is_err());
+    }
+
+    #[test]
+    fn local_backend_review_and_export_commands_parse() {
+        let cli = Cli::parse_from([
+            "imgen",
+            "apply",
+            "--backend",
+            "local",
+            "--worker",
+            "w.py",
+            "--allow-downscale",
+            "--memory-profile",
+            "vram8",
+            "--max-cost",
+            "1.5",
+        ]);
+        let Some(Command::Apply(a)) = cli.command else {
+            panic!("apply")
+        };
+        assert_eq!(a.common.backend.as_deref(), Some("local"));
+        assert!(a.common.local.allow_downscale);
+        assert_eq!(a.common.local.memory_profile.as_deref(), Some("vram8"));
+        assert_eq!(a.common.max_cost, Some(1.5));
+        // Downscaling is never on by itself.
+        let cli = Cli::parse_from(["imgen", "apply", "--backend", "local"]);
+        let Some(Command::Apply(a)) = cli.command else {
+            panic!("apply")
+        };
+        assert!(!a.common.local.allow_downscale);
+
+        let cli = Cli::parse_from(["imgen", "select", "harbor", "ab12cd", "proj", "--approve"]);
+        let Some(Command::Select(s)) = cli.command else {
+            panic!("select")
+        };
+        assert_eq!(
+            (s.scene.as_str(), s.candidate.as_str(), s.approve),
+            ("harbor", "ab12cd", true)
+        );
+        assert_eq!(s.common.path, PathBuf::from("proj"));
+        for args in [
+            vec!["imgen", "review", "--weight", "identity=2", "--scene", "a"],
+            vec!["imgen", "approve", "harbor", "--release"],
+            vec!["imgen", "reject", "harbor", "ab", "--note", "no"],
+            vec!["imgen", "export", "--out", "dist", "--size", "1920x1080"],
+        ] {
+            assert!(Cli::try_parse_from(args).unwrap().command.is_some());
+        }
+        assert!(
+            Cli::try_parse_from(["imgen", "export"]).is_err(),
+            "--out is required"
+        );
+    }
+
+    #[test]
+    fn models_subcommand_parses_and_prompt_mode_is_unchanged() {
+        let cli = Cli::parse_from(["imgen", "models", "list"]);
+        assert!(matches!(cli.command, Some(Command::Models(_))));
+        let cli = Cli::parse_from(["imgen", "a cat", "--model", "o/n"]);
+        assert!(cli.command.is_none());
+        assert_eq!(cli.prompt.as_deref(), Some("a cat"));
+    }
+}

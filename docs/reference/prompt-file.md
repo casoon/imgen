@@ -18,6 +18,10 @@ required `jobs` array. Anything else is rejected before a request is sent.
 | `model` | string | no | Replicate model, `owner/name`. |
 | `webp` | number | no | Save as WebP with this quality (0–100). |
 
+Fields not listed here are refused: imgen stops before sending any request and names every
+unknown field (`job 2 (out/b.png): unknown field "guidance"`), so a provider parameter or a typo
+is never dropped without a trace. imgen does not forward unknown fields to the provider.
+
 ## Defaults
 
 Only in the object form. Same meaning as on a job.
@@ -83,3 +87,25 @@ The repository ships this file as `prompts.example.json`:
 ```
 
 Because `webp` is set in `defaults`, all five images are saved as `.webp`.
+
+## Convert a batch to a project
+
+```text
+imgen convert BATCH [--out FILE]
+```
+
+writes the batch as a project manifest (default `imgen.yaml`, never overwritten). Batch mode is
+not deprecated and keeps working unchanged; convert when you want plan/apply, caching and
+references. Each job becomes a scene named after its output file; `defaults` and the built-in
+defaults become the manifest `defaults`, and a scene overrides only what differs.
+
+The conversion is lossless or it refuses and names the job. A manifest cannot hold:
+
+- unknown job fields,
+- jobs writing to different folders, or with different `webp` settings,
+- output files outside a folder, or two jobs with the same file name,
+- an output without `webp` that does not end in `.png`.
+
+The converted project is built by plan/apply, not by the batch runner: it needs a model catalog
+that lists the models, seeds are derived per scene, and `--backend replicate` (or
+`backend.allow_cloud`) is needed to run it. Output paths are relative to the manifest's directory.

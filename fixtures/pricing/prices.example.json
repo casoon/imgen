@@ -1,0 +1,10 @@
+{
+  "price_version": 1,
+  "revision": "example-2026-12-14",
+  "example": true,
+  "note": "EXAMPLE NUMBERS FOR TESTS AND DOCUMENTATION. These are not the prices of any provider. Use your provider's current price list.",
+  "prices": [
+    { "model": "fixture/text-only", "usd_per_image": 0.01 },
+    { "model": "fixture/with-references", "usd_per_image": 0.04 }
+  ]
+}

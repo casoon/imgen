@@ -1,0 +1,103 @@
+schema_version: 1
+
+project:
+  id: niflheim-fixture
+  name: Niflheim fixture project
+  default_profile: draft
+
+defaults:
+  steps: 20
+  seed:
+    rule: per_scene
+
+backend:
+  allow_cloud: false
+
+profiles:
+  - id: draft
+    model: fixture/with-references
+    width: 1024
+    height: 576
+  - id: rich
+    model: fixture/many-references
+    width: 1024
+    height: 576
+    variants: 2
+
+assets:
+  - id: elin
+    kind: figure
+    description: Elin, a young cartographer with a red scarf
+    references:
+      - path: refs/elin-front.png
+      - path: refs/elin-side.jpg
+    uses: [amulet]
+    variants:
+      - id: winter
+        description: Elin in a fur coat
+        references:
+          - path: refs/elin-winter.png
+    provenance:
+      source: https://example.invalid/assets/elin
+      author: Fixture Author
+      revision: r3
+    rights:
+      license: CC-BY-4.0
+      commercial_use: allowed
+  - id: bjorn
+    kind: figure
+    description: Bjorn, a broad ferryman with a grey beard
+    references:
+      - path: refs/bjorn.png
+        priority: 10
+    rights:
+      license: CC-BY-4.0
+      commercial_use: allowed
+  - id: amulet
+    kind: object
+    description: A bone amulet on a leather cord
+  - id: hall
+    kind: place
+    description: A timber hall with a long fire pit
+    references:
+      - path: refs/hall.png
+    rights:
+      license: CC0-1.0
+      commercial_use: allowed
+  - id: ink
+    kind: style
+    description: Ink wash with muted colors
+    references:
+      - path: refs/ink.png
+
+scenes:
+  - id: forest-edge
+    prompt: Elin stands at the edge of a pine forest at dusk
+    assets: [elin, hall]
+  - id: tavern
+    prompt: Bjorn counts coins at the bar
+    assets: [bjorn]
+    composition: low angle, warm light
+    overrides:
+      width: 768
+      height: 768
+      steps: 30
+  - id: storm
+    prompt: Elin walks through a snowstorm
+    assets: [elin]
+    variants:
+      elin: winter
+    overrides:
+      seed:
+        rule: fixed
+        value: 1234
+  - id: meeting
+    prompt: Elin and Bjorn meet in the hall
+    assets: [ink, bjorn, elin, hall]
+    profile: rich
+
+outputs:
+  - id: web
+    dir: output/web
+    format: webp
+    quality: 85
