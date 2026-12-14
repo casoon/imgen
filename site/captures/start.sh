@@ -20,7 +20,11 @@ cp demo/imgen.yaml "$out/imgen.yaml"
 "$bin" plan demo --backend replicate >"$out/plan.txt" 2>&1
 "$bin" plan demo --backend replicate --prices "$root/fixtures/pricing/prices.example.json" \
   --max-cost 0.01 >"$out/budget.txt" 2>&1
-# Columns are tab-separated; aligned here for display, nothing else is changed.
-"$bin" models list --catalog "$root/fixtures/models/catalog.fixture.json" 2>&1 |
+# Columns are tab-separated; aligned here for display, nothing else is changed. The catalog is the
+# real combined local catalog; listing it reads the file and downloads nothing.
+"$bin" models --catalog "$root/catalogs/local.catalog.json" list 2>&1 |
   column -t -s "$(printf '\t')" >"$out/models.txt"
+# Phone-width variant: the same list reduced to id and quantization (cut -f1,4), aligned.
+"$bin" models --catalog "$root/catalogs/local.catalog.json" list 2>&1 | cut -f1,4 |
+  column -t -s "$(printf '\t')" >"$out/models-narrow.txt"
 "$bin" --version >"$out/version.txt" 2>&1

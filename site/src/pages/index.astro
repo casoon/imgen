@@ -23,6 +23,8 @@ import planSvg from '../../captures/start-plan.svg?url';
 import planNarrowSvg from '../../captures/start-plan-narrow.svg?url';
 import budgetSvg from '../../captures/start-budget.svg?url';
 import budgetNarrowSvg from '../../captures/start-budget-narrow.svg?url';
+import modelsSvg from '../../captures/start-models.svg?url';
+import modelsNarrowSvg from '../../captures/start-models-narrow.svg?url';
 import Diagram from '../components/Diagram.astro';
 import { galleryImages } from '../showcase';
 import { captures, commands, stats } from '../start-page';
@@ -117,23 +119,22 @@ const alternates = [
 
   <Section
     title="A catalog of models, installed and verified"
-    lead="`imgen models` works on a versioned catalog (id, revision, backend, quantization, capabilities, size limits, license, source). Downloads are resumable and checked by size and SHA-256, `verify` works offline, `remove` deletes only what imgen installed. A scene with `model: auto` gets its model by capability, and the plan says why."
+    lead="`imgen models` works on a versioned catalog (id, revision, backend, quantization, capabilities, size limits, license, source). Entries also name their engine, the platforms they run on and the memory they need, so a model for another platform or too large for the memory budget is skipped and the plan says why. Downloads are resumable and checked by size and SHA-256, `verify` works offline, `remove` deletes only what imgen installed. A scene with `model: auto` gets its model by capability."
     links={[{ label: 'Model catalog and store', href: url('docs/reference/models/') }]}
   >
-    <CodeBlock
-      code={`$ imgen models list --catalog catalog.fixture.json\n${captures.models}`}
-      lang="text"
-      title="imgen models list"
-      label="Output"
-    />
-    <p class="note">The catalog here is the test fixture of the repository; its models are placeholders.</p>
+    <picture>
+      <source media="(max-width: 640px)" srcset={modelsNarrowSvg} width="460.8" height="224" />
+      <img class="terminal-demo xwide" src={modelsSvg} width="1065.6" height="224" alt="Terminal: imgen models --catalog catalogs/local.catalog.json list prints seven catalog models, none installed, all with backend local-worker: black-forest-labs/FLUX.2-klein-4B (bf16), mflux-community/flux2-klein-4b-mflux-q8 (q8), mflux-community/flux2-klein-4b-mflux-q4 (q4), mflux-community/z-image-turbo-mflux-q8 (q8), mflux-community/qwen-image-edit-2511-mflux-q4 (q4), black-forest-labs/FLUX.2-klein-4B-diffusers (bf16) and Tongyi-MAI/Z-Image-Turbo. Each line also shows the pinned revision." />
+    </picture>
+    <p class="note">This is the combined local catalog of the repository, read from the file; listing downloads nothing. None of these models has run on hardware yet.</p>
   </Section>
 
   <Split
     eyebrow="Experimental"
-    title="Local inference on Apple Silicon: not yet run on hardware"
-    lead="`--backend local` runs jobs in a persistent worker process (`worker/imgen_worker.py`, engine MFLUX) and never sends anything out. The protocol, the memory budget (profiles for 16 GB unified memory and 8 GB VRAM) and the admission of jobs are implemented and tested with a fake engine. The MFLUX engine has not been run on hardware yet, and the memory estimates are unmeasured placeholders."
+    title="Local inference on Mac and NVIDIA: not yet run on hardware"
+    lead="`--backend local` runs jobs in a persistent worker process (`worker/imgen_worker.py`) and never sends anything out. Two engines: MFLUX on a Mac with Apple Silicon, and diffusers on Windows or Linux with an NVIDIA GPU (CUDA). The memory budget comes from named profiles (`unified16` to `unified48`, `vram8` to `vram24`), from `--memory-gib`, or from the detected unified memory or `nvidia-smi` VRAM. The protocol, the budget and the admission of jobs are implemented and tested with a fake engine. Neither engine has run on hardware yet, and the memory figures are unmeasured estimates."
     links={[
+      { label: 'Windows and NVIDIA guide', href: url('docs/guides/windows-nvidia/') },
       { label: 'Local worker', href: url('docs/reference/worker-protocol/') },
       { label: 'Prototype runbook', href: url('docs/reference/local-prototype/') },
     ]}
@@ -219,7 +220,7 @@ const alternates = [
       },
       {
         q: 'Is local generation tested?',
-        a: 'The worker protocol, memory budget and job admission are tested with a fake engine. The MFLUX engine has not been run on hardware yet, so treat --backend local as experimental.',
+        a: 'Local jobs use MFLUX on Apple Silicon or diffusers on an NVIDIA GPU (Windows, Linux). The worker protocol, memory budget and job admission are tested with a fake engine; neither engine has run on hardware yet, so treat --backend local as experimental.',
       },
       {
         q: 'What happens when the cost of a job is unknown?',
@@ -251,6 +252,9 @@ const alternates = [
   }
   .terminal-demo.wide {
     max-width: 982px;
+  }
+  .terminal-demo.xwide {
+    max-width: 1066px;
   }
   .hero-out {
     text-align: left;

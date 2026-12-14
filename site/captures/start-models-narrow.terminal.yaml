@@ -1,0 +1,25 @@
+# Plays the real output captured in start/models-narrow.txt (see start.sh), colored by meaning only:
+# model ids bold, revisions and the worker backend dim, quantization cyan, "not installed" dim.
+# Text is unchanged; only {...} markup is added. The output is typed in as markup because show: cannot color.
+# 52 columns: phone width; the command line wraps like in a real terminal.
+# Built with --loop-delay 3600000: the scene opens on the finished screen and stays there.
+version: 1
+terminal:
+  title: imgen
+  cols: 52
+  rows: 10
+  theme: catppuccin-mocha
+  prompt: "{bold}{blue}$ {/}{/}"
+defaults:
+  speed: 12
+steps:
+  - run: imgen models --catalog catalogs/local.catalog.json list | cut -f1,4
+  - output: |
+      {bold}black-forest-labs/FLUX.2-klein-4B{/}              {cyan}bf16{/}
+      {bold}mflux-community/flux2-klein-4b-mflux-q8{/}        {cyan}q8{/}
+      {bold}mflux-community/flux2-klein-4b-mflux-q4{/}        {cyan}q4{/}
+      {bold}mflux-community/z-image-turbo-mflux-q8{/}         {cyan}q8{/}
+      {bold}mflux-community/qwen-image-edit-2511-mflux-q4{/}  {cyan}q4{/}
+      {bold}black-forest-labs/FLUX.2-klein-4B-diffusers{/}    {cyan}bf16{/}
+      {bold}Tongyi-MAI/Z-Image-Turbo{/}                       {cyan}-{/}
+  - wait: 1000

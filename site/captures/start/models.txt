@@ -1,3 +1,7 @@
-fixture/text-only        fixture-rev-1  mock  q4  not installed  [fixture]
-fixture/with-references  fixture-rev-1  mock  -   not installed  [fixture]
-fixture/many-references  fixture-rev-1  mock  -   not installed  [fixture]
+black-forest-labs/FLUX.2-klein-4B              e7b7dc27f91deacad38e78976d1f2b499d76a294  local-worker  bf16  not installed
+mflux-community/flux2-klein-4b-mflux-q8        755dc213d6767d4a4eae9291dd3f6e829454177e  local-worker  q8    not installed
+mflux-community/flux2-klein-4b-mflux-q4        794cd159538149ad9830848508c31f0ea7088e58  local-worker  q4    not installed
+mflux-community/z-image-turbo-mflux-q8         4ccff28917346aa9daae49cd3c477cf5260a242c  local-worker  q8    not installed
+mflux-community/qwen-image-edit-2511-mflux-q4  3c74aab7dd79e6a8148c329cbca78c00c049ec3b  local-worker  q4    not installed
+black-forest-labs/FLUX.2-klein-4B-diffusers    e7b7dc27f91deacad38e78976d1f2b499d76a294  local-worker  bf16  not installed
+Tongyi-MAI/Z-Image-Turbo                       f332072aa78be7aecdf3ee76d5c247082da564a6  local-worker  -     not installed

@@ -1,0 +1,7 @@
+black-forest-labs/FLUX.2-klein-4B              bf16
+mflux-community/flux2-klein-4b-mflux-q8        q8
+mflux-community/flux2-klein-4b-mflux-q4        q4
+mflux-community/z-image-turbo-mflux-q8         q8
+mflux-community/qwen-image-edit-2511-mflux-q4  q4
+black-forest-labs/FLUX.2-klein-4B-diffusers    bf16
+Tongyi-MAI/Z-Image-Turbo                       -

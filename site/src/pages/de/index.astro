@@ -23,6 +23,8 @@ import planSvg from '../../../captures/start-plan.svg?url';
 import planNarrowSvg from '../../../captures/start-plan-narrow.svg?url';
 import budgetSvg from '../../../captures/start-budget.svg?url';
 import budgetNarrowSvg from '../../../captures/start-budget-narrow.svg?url';
+import modelsSvg from '../../../captures/start-models.svg?url';
+import modelsNarrowSvg from '../../../captures/start-models-narrow.svg?url';
 import Diagram from '../../components/Diagram.astro';
 import { galleryImages } from '../../showcase';
 import { captures, commands, stats } from '../../start-page';
@@ -120,23 +122,22 @@ const alternates = [
 
   <Section
     title="Ein Modellkatalog, installiert und geprüft"
-    lead="`imgen models` arbeitet mit einem versionierten Katalog (ID, Revision, Backend, Quantisierung, Fähigkeiten, Größengrenzen, Lizenz, Quelle). Downloads sind fortsetzbar und werden per Größe und SHA-256 geprüft, `verify` arbeitet offline, `remove` löscht nur, was imgen installiert hat. Eine Szene mit `model: auto` erhält ihr Modell nach Fähigkeiten; der Plan nennt den Grund."
+    lead="`imgen models` arbeitet mit einem versionierten Katalog (ID, Revision, Backend, Quantisierung, Fähigkeiten, Größengrenzen, Lizenz, Quelle). Einträge nennen außerdem ihre Engine, die Plattformen und den Speicherbedarf; ein Modell für eine andere Plattform oder zu groß für das Speicherbudget wird übersprungen, und der Plan nennt den Grund. Downloads sind fortsetzbar und werden per Größe und SHA-256 geprüft, `verify` arbeitet offline, `remove` löscht nur, was imgen installiert hat. Eine Szene mit `model: auto` erhält ihr Modell nach Fähigkeiten."
     links={[{ label: 'Modellkatalog und -speicher (englisch)', href: url('docs/reference/models/') }]}
   >
-    <CodeBlock
-      code={`$ imgen models list --catalog catalog.fixture.json\n${captures.models}`}
-      lang="text"
-      title="imgen models list"
-      label="Ausgabe"
-    />
-    <p class="note">Der Katalog ist die Test-Fixture des Repositorys; die Modelle darin sind Platzhalter.</p>
+    <picture>
+      <source media="(max-width: 640px)" srcset={modelsNarrowSvg} width="460.8" height="224" />
+      <img class="terminal-demo xwide" src={modelsSvg} width="1065.6" height="224" alt="Terminal: imgen models --catalog catalogs/local.catalog.json list gibt sieben Katalogmodelle aus, keines installiert, alle mit dem Backend local-worker: black-forest-labs/FLUX.2-klein-4B (bf16), mflux-community/flux2-klein-4b-mflux-q8 (q8), mflux-community/flux2-klein-4b-mflux-q4 (q4), mflux-community/z-image-turbo-mflux-q8 (q8), mflux-community/qwen-image-edit-2511-mflux-q4 (q4), black-forest-labs/FLUX.2-klein-4B-diffusers (bf16) und Tongyi-MAI/Z-Image-Turbo. Jede Zeile zeigt außerdem die festgelegte Revision." />
+    </picture>
+    <p class="note">Das ist der gemeinsame lokale Katalog des Repositorys, aus der Datei gelesen; das Auflisten lädt nichts herunter. Keines dieser Modelle lief bisher auf Hardware.</p>
   </Section>
 
   <Split
     eyebrow="Experimentell"
-    title="Lokale Inferenz auf Apple Silicon: noch nicht auf Hardware gelaufen"
-    lead="`--backend local` führt Jobs in einem dauerhaften Worker-Prozess aus (`worker/imgen_worker.py`, Engine MFLUX) und sendet nichts nach außen. Protokoll, Speicherbudget (Profile für 16 GB Unified Memory und 8 GB VRAM) und Job-Zulassung sind umgesetzt und mit einer Fake-Engine getestet. Die MFLUX-Engine lief noch nicht auf Hardware, und die Speicherschätzungen sind ungemessene Platzhalter."
+    title="Lokale Inferenz auf Mac und NVIDIA: noch nicht auf Hardware gelaufen"
+    lead="`--backend local` führt Jobs in einem dauerhaften Worker-Prozess aus (`worker/imgen_worker.py`) und sendet nichts nach außen. Zwei Engines: MFLUX auf einem Mac mit Apple Silicon und diffusers auf Windows oder Linux mit NVIDIA-GPU (CUDA). Das Speicherbudget kommt aus benannten Profilen (`unified16` bis `unified48`, `vram8` bis `vram24`), aus `--memory-gib` oder aus dem erkannten Unified Memory beziehungsweise dem VRAM laut `nvidia-smi`. Protokoll, Budget und Job-Zulassung sind umgesetzt und mit einer Fake-Engine getestet. Keine der beiden Engines lief bisher auf Hardware, und die Speicherwerte sind ungemessene Schätzungen."
     links={[
+      { label: 'Anleitung Windows und NVIDIA (englisch)', href: url('docs/guides/windows-nvidia/') },
       { label: 'Lokaler Worker (englisch)', href: url('docs/reference/worker-protocol/') },
       { label: 'Prototyp-Runbook (englisch)', href: url('docs/reference/local-prototype/') },
     ]}
@@ -224,7 +225,7 @@ const alternates = [
       },
       {
         q: 'Ist die lokale Erzeugung getestet?',
-        a: 'Worker-Protokoll, Speicherbudget und Job-Zulassung sind mit einer Fake-Engine getestet. Die MFLUX-Engine lief noch nicht auf Hardware; --backend local gilt daher als experimentell.',
+        a: 'Lokale Jobs nutzen MFLUX auf Apple Silicon oder diffusers auf einer NVIDIA-GPU (Windows, Linux). Worker-Protokoll, Speicherbudget und Job-Zulassung sind mit einer Fake-Engine getestet; keine der beiden Engines lief bisher auf Hardware, daher gilt --backend local als experimentell.',
       },
       {
         q: 'Was passiert, wenn die Kosten eines Jobs unbekannt sind?',
@@ -256,6 +257,9 @@ const alternates = [
   }
   .terminal-demo.wide {
     max-width: 982px;
+  }
+  .terminal-demo.xwide {
+    max-width: 1066px;
   }
   .hero-out {
     text-align: left;
