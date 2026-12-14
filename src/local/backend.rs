@@ -20,7 +20,7 @@ use crate::backend::{
     BackendError, Capabilities, GenerationRequest, ImageBackend, JobHandle, JobStatus, Locality,
 };
 use crate::fsguard::{ensure_dir, read_limited, validate_relative, ArtifactRegistry};
-use crate::models::catalog::{Catalog, JobRequirements};
+use crate::models::catalog::{Catalog, JobRequirements, Platform};
 use crate::models::store::ModelStore;
 
 /// Upper bound for an image the worker may hand back.
@@ -37,11 +37,26 @@ pub struct LocalConfig {
     pub output_dir: String,
     /// Per model id: engine parameters passed to `load_model` unchanged.
     pub engine_params: HashMap<String, serde_json::Value>,
+    /// Platform of this host; a catalog entry restricted to other platforms is refused before
+    /// a worker starts. `None`: imgen has no name for the host (restricted entries are refused).
+    pub platform: Option<Platform>,
+    /// Engine the worker starts (`mflux`, `diffusers`, `fake`); `new` reads it from the
+    /// worker's `--engine` argument, `mflux` when there is none.
+    pub engine: String,
 }
 
 impl LocalConfig {
     pub fn new(worker: WorkerSpec, budget: MemoryBudget) -> Self {
+        let engine = worker
+            .args
+            .iter()
+            .position(|a| a == "--engine")
+            .and_then(|i| worker.args.get(i + 1))
+            .cloned()
+            .unwrap_or_else(|| "mflux".into());
         Self {
+            platform: Platform::host(),
+            engine,
             worker,
             budget,
             estimate: EstimateParams::default(),
@@ -170,6 +185,17 @@ impl Inner {
                 features: Vec::new(),
             })
             .map_err(|e| BackendError::ModelUnavailable(e.to_string()))?;
+
+        let mut why: Vec<String> = Vec::new();
+        why.extend(entry.platform_mismatch(self.cfg.platform));
+        why.extend(entry.engine_mismatch(&self.cfg.engine));
+        if !why.is_empty() {
+            return Err(BackendError::ModelUnavailable(format!(
+                "{} cannot run here: {}",
+                entry.id,
+                why.join("; ")
+            )));
+        }
 
         let model_dir = match &self.store {
             Some(store) => Some(
@@ -304,6 +330,9 @@ fn map_error(job_id: &str, e: WorkerError) -> BackendError {
         WorkerError::Protocol(m) => {
             BackendError::InvalidResponse(format!("worker protocol error: {m}"))
         }
+        WorkerError::Remote(e) if e.code == "out_of_memory" => {
+            BackendError::ResourceLimit(format!("worker ran out of memory: {}", e.message))
+        }
         e @ (WorkerError::Crashed { .. } | WorkerError::Remote(_)) => BackendError::JobFailed {
             job_id: job_id.to_string(),
             state: "failed",
@@ -410,6 +439,19 @@ mod tests {
        "files":[{"path":"w","sha256":"0000000000000000000000000000000000000000000000000000000000000000","size":6442450944}],
        "fixture":true},
       {"id":"fixture/b","revision":"r1","backend":"mock",
+       "capabilities":{"max_references":0},"limits":{"min_side":256,"max_side":4096},
+       "license":{"spdx":"LicenseRef-fixture"},"source":{"url":"https://example.invalid/b"},
+       "files":[],"fixture":true}]}"#;
+
+    /// Two `local-worker` entries: one MFLUX-only on macOS, one diffusers on Windows/Linux.
+    const WORKER_CATALOG: &str = r#"{"schema_version":1,"catalog_revision":"t","models":[
+      {"id":"fixture/mac","revision":"r1","backend":"local-worker","engine":"mflux",
+       "platforms":["macos-arm64"],
+       "capabilities":{"max_references":0},"limits":{"min_side":256,"max_side":4096},
+       "license":{"spdx":"LicenseRef-fixture"},"source":{"url":"https://example.invalid/a"},
+       "files":[],"fixture":true},
+      {"id":"fixture/nv","revision":"r1","backend":"local-worker","engine":"diffusers",
+       "platforms":["windows-x86_64","linux-x86_64"],
        "capabilities":{"max_references":0},"limits":{"min_side":256,"max_side":4096},
        "license":{"spdx":"LicenseRef-fixture"},"source":{"url":"https://example.invalid/b"},
        "files":[],"fixture":true}]}"#;
@@ -698,6 +740,83 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn explicit_model_is_refused_for_the_wrong_platform_or_engine_before_a_worker_starts() {
+        let dir = TempDir::new();
+        let mk = |platform: Option<Platform>, engine: &str| {
+            let mut cfg = LocalConfig::new(
+                spec(&dir, &[]),
+                MemoryBudget::profile(BudgetProfile::Unified16),
+            );
+            cfg.platform = platform;
+            cfg.engine = engine.into();
+            LocalBackend::new(Catalog::parse(WORKER_CATALOG).unwrap(), None, cfg)
+        };
+        // Windows host, diffusers engine: the macOS-only MFLUX entry is refused on both counts.
+        let b = mk(Some(Platform::WindowsX86_64), "diffusers");
+        let err = b.submit(&req("fixture/mac", "x")).await.unwrap_err();
+        let BackendError::ModelUnavailable(m) = &err else {
+            panic!("{err:?}")
+        };
+        assert!(
+            m.contains("not for windows-x86_64") && m.contains("needs engine mflux"),
+            "{m}"
+        );
+        // Right platform, wrong engine; unknown host platform is refused for restricted entries.
+        let b2 = mk(Some(Platform::LinuxX86_64), "mflux");
+        let err = b2.submit(&req("fixture/nv", "x")).await.unwrap_err();
+        assert!(
+            matches!(&err, BackendError::ModelUnavailable(m) if m.contains("needs engine diffusers")),
+            "{err:?}"
+        );
+        let b3 = mk(None, "diffusers");
+        let err = b3.submit(&req("fixture/nv", "x")).await.unwrap_err();
+        assert!(
+            matches!(&err, BackendError::ModelUnavailable(m) if m.contains("not for this platform")),
+            "{err:?}"
+        );
+        assert_eq!(
+            (b.stats().spawns, b2.stats().spawns, b3.stats().spawns),
+            (0, 0, 0)
+        );
+    }
+
+    #[tokio::test]
+    async fn explicit_model_on_the_matching_platform_and_engine_runs() {
+        need_python!();
+        let dir = TempDir::new();
+        let mut cfg = LocalConfig::new(
+            spec(&dir, &[]),
+            MemoryBudget::profile(BudgetProfile::Unified16),
+        );
+        assert_eq!(
+            cfg.engine, "fake",
+            "taken from the worker's --engine argument"
+        );
+        cfg.platform = Some(Platform::LinuxX86_64);
+        cfg.engine = "diffusers".into(); // what the entry needs; the worker here is the fake
+        let b = LocalBackend::new(Catalog::parse(WORKER_CATALOG).unwrap(), None, cfg);
+        run(&b, &req("fixture/nv", "ok")).await.unwrap();
+        b.shutdown();
+    }
+
+    #[tokio::test]
+    async fn out_of_memory_answer_is_a_resource_limit_and_keeps_the_worker() {
+        need_python!();
+        let dir = TempDir::new();
+        let b = backend(&dir, &[]);
+        let err = run(&b, &req("fixture/a", "__oom__")).await.unwrap_err();
+        let BackendError::ResourceLimit(m) = &err else {
+            panic!("{err:?}")
+        };
+        assert!(m.contains("out of memory"), "{m}");
+        let pid = b.worker_pid().expect("worker survives an OOM answer");
+        run(&b, &req("fixture/a", "smaller")).await.unwrap();
+        assert_eq!(b.worker_pid(), Some(pid));
+        assert_eq!(b.stats().failures, 0);
+        b.shutdown();
+    }
+
+    #[tokio::test]
     async fn eight_gb_vram_profile_applies_to_the_backend() {
         let dir = TempDir::new();
         let cfg = LocalConfig::new(spec(&dir, &[]), MemoryBudget::profile(BudgetProfile::Vram8));
@@ -802,5 +921,63 @@ mod tests {
         println!("worker: {:?}", b.worker_info());
         println!("health: {:?}", b.health());
         b.shutdown();
+    }
+
+    /// Hardware test (Windows/Linux, NVIDIA): the diffusers engine through the real worker,
+    /// driven at the worker level because the model directory comes from the environment.
+    /// Not run in CI or here. Needs torch with CUDA, diffusers and a model directory:
+    /// `IMGEN_HW_PARAMS=params.json IMGEN_HW_MODEL_DIR=/path/to/model \
+    ///  cargo test hardware_diffusers -- --ignored --nocapture`
+    /// (`IMGEN_HW_PYTHON` selects the interpreter: `python3`, `python` or `py`).
+    #[test]
+    #[ignore = "needs an NVIDIA GPU, torch+diffusers and model weights; set IMGEN_HW_PARAMS and IMGEN_HW_MODEL_DIR"]
+    fn hardware_diffusers_generates_a_16_9_image_and_reports_vram() {
+        let params_file = std::env::var("IMGEN_HW_PARAMS").expect("IMGEN_HW_PARAMS is not set");
+        let model_dir = std::env::var("IMGEN_HW_MODEL_DIR").expect("IMGEN_HW_MODEL_DIR is not set");
+        let params: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(params_file).unwrap()).unwrap();
+        let dir = TempDir::new();
+        let mut sp = spec(&dir, &[]);
+        sp.program = std::env::var("IMGEN_HW_PYTHON")
+            .unwrap_or_else(|_| "python3".into())
+            .into();
+        sp.args[2] = "diffusers".into();
+        sp.timeouts.load = Duration::from_secs(900);
+        sp.timeouts.generate = Duration::from_secs(900);
+        let mut w = WorkerProcess::start(&sp).unwrap();
+        let info = w.info().clone();
+        println!("worker: {info:?}");
+        assert!(
+            info.engine_available,
+            "torch with CUDA and diffusers are needed"
+        );
+        let load = w
+            .load_model("hw/model", "r", Some(&model_dir), Some(&params))
+            .unwrap();
+        println!("load: {load:?}");
+        let out = ".imgen/worker/hw.png";
+        ensure_dir(dir.path(), ".imgen/worker").unwrap();
+        let g = w
+            .generate(
+                "hw-1",
+                "a lighthouse at dusk",
+                1024,
+                576,
+                Some(1),
+                None,
+                &[],
+                out,
+            )
+            .unwrap();
+        println!("generate: {g:?}");
+        assert_eq!((g.width, g.height), (1024, 576));
+        assert!(
+            g.peak_vram_bytes.is_some_and(|b| b > 0),
+            "VRAM peak is reported"
+        );
+        let img = image::load_from_memory(&std::fs::read(dir.path().join(out)).unwrap()).unwrap();
+        assert_eq!((img.width(), img.height()), (1024, 576));
+        println!("health: {:?}", w.health());
+        w.shutdown();
     }
 }

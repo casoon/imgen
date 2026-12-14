@@ -7,6 +7,9 @@ Peak memory: `worker_peak_rss_bytes` is the worker's own maximum resident set si
 of the answer; `children_peak_rss_bytes` is the maximum over all worker processes as seen by this
 harness. Neither is a GPU number: on Apple Silicon the unified memory used by MLX may be only
 partly visible as resident memory. Treat the values as lower bounds and say so when quoting them.
+The diffusers engine (NVIDIA) additionally reports `worker_peak_vram_bytes`
+(`torch.cuda.max_memory_allocated()`: memory allocated by PyTorch, not the CUDA context and not
+the allocator's cache), recorded when the worker sends it.
 
 Usage:
   python3 worker/measure.py --engine mflux --model ID --revision REV --params params.json \\
@@ -20,10 +23,14 @@ import csv
 import json
 import os
 import platform
-import resource
 import subprocess
 import sys
 import time
+
+try:
+    import resource
+except ImportError:  # Windows has no `resource` module
+    resource = None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -57,7 +64,7 @@ def total_memory_bytes():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--engine", choices=["mflux", "fake"], default="mflux")
+    ap.add_argument("--engine", choices=["mflux", "diffusers", "fake"], default="mflux")
     ap.add_argument("--model", required=True, help="catalog model id")
     ap.add_argument("--revision", required=True, help="model revision under test")
     ap.add_argument("--params", help="JSON file with the engine params passed to load_model")
@@ -135,14 +142,18 @@ def main():
                 "run_seconds": r["run_seconds"],
                 "wall_seconds": time.monotonic() - t,
                 "worker_peak_rss_bytes": r["peak_rss_bytes"],
+                "worker_peak_vram_bytes": r.get("peak_vram_bytes"),
             })
             rows.append([job["id"], c + 1, out, "", "", "", "", ""])
 
     report["health_after"] = w.call("health")  # load_count must be 1 for the whole run
     w.call("shutdown")
     w.p.wait(timeout=30)
-    ru = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
-    report["children_peak_rss_bytes"] = ru if sys.platform == "darwin" else ru * 1024
+    if resource is None:
+        report["children_peak_rss_bytes"] = None
+    else:
+        ru = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+        report["children_peak_rss_bytes"] = ru if sys.platform == "darwin" else ru * 1024
     with open(a.report, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
     if a.scoring_csv:

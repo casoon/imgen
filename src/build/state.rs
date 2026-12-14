@@ -231,8 +231,20 @@ impl State {
 pub struct Store {
     dir: PathBuf,
     state: State,
-    /// Held while the store is writable; dropping it releases the lock.
+    /// Held while the store is writable; dropping the store releases the lock.
     guard: Option<File>,
+}
+
+impl Drop for Store {
+    fn drop(&mut self) {
+        // Unlock explicitly instead of relying on the close: a child process forked elsewhere in
+        // this process (a worker, `sysctl`, `nvidia-smi`) shares the open file description until
+        // it execs, and with it the lock, so a plain close can leave the project `Busy` for a
+        // moment.
+        if let Some(guard) = &self.guard {
+            let _ = guard.unlock();
+        }
+    }
 }
 
 fn read_state(dir: &Path) -> Result<State, StateError> {

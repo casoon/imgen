@@ -163,6 +163,8 @@ pub fn read_limited(path: &Path, max_bytes: u64) -> Result<Vec<u8>, PathError> {
 // Worker start
 // ---------------------------------------------------------------------------
 
+/// Shell interpreters, compared on the lower-cased program name without a trailing `.exe` or
+/// `.com`. Batch files (`.bat`, `.cmd`) are refused as well: Windows runs them through `cmd.exe`.
 const SHELLS: [&str; 11] = [
     "sh",
     "bash",
@@ -170,12 +172,32 @@ const SHELLS: [&str; 11] = [
     "dash",
     "fish",
     "csh",
+    "tcsh",
     "ksh",
     "cmd",
-    "cmd.exe",
     "powershell",
     "pwsh",
 ];
+
+/// Name of the program as the operating system would see it, whatever the host: both `/` and
+/// `\` separate components (so a Windows path is checked correctly on any host), trailing dots
+/// and spaces are ignored (Windows drops them), case is folded, and an `.exe` or `.com`
+/// extension is removed. Batch files keep their extension and are matched by it.
+fn program_name(program: &str) -> String {
+    let base = program.rsplit(['/', '\\']).next().unwrap_or_default();
+    let base = base.trim_end_matches(['.', ' ']).to_ascii_lowercase();
+    for ext in [".exe", ".com"] {
+        if let Some(stem) = base.strip_suffix(ext) {
+            return stem.to_string();
+        }
+    }
+    base
+}
+
+fn is_shell(program: &str) -> bool {
+    let name = program_name(program);
+    SHELLS.contains(&name.as_str()) || name.ends_with(".bat") || name.ends_with(".cmd")
+}
 
 #[derive(Debug, PartialEq)]
 pub enum SpawnError {
@@ -207,14 +229,12 @@ pub fn worker_command<S: Into<OsString>>(
     args: impl IntoIterator<Item = S>,
 ) -> Result<Command, SpawnError> {
     let program = program.as_ref();
-    let name = program
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or_default();
     if program.as_os_str().is_empty() {
         return Err(SpawnError::EmptyProgram);
     }
-    if SHELLS.contains(&name.to_ascii_lowercase().as_str()) {
+    let display = program.to_string_lossy();
+    if is_shell(&display) {
+        let name = display.rsplit(['/', '\\']).next().unwrap_or_default();
         return Err(SpawnError::Shell(name.to_string()));
     }
     let args: Vec<OsString> = args.into_iter().map(Into::into).collect();
@@ -451,6 +471,34 @@ mod tests {
             worker_command("bash", ["-c", "x"]),
             Err(SpawnError::Shell(_))
         ));
+        // Windows spellings are refused on any host; interpreters and launchers are not shells.
+        for p in [
+            r"C:\Windows\System32\cmd.exe",
+            "CMD.EXE",
+            "cmd.exe ",
+            "powershell.exe",
+            r"C:\Program Files\PowerShell\7\pwsh.exe",
+            "bash.exe",
+            "run.bat",
+            r"C:\tools\setup.CMD",
+            "/usr/bin/tcsh",
+        ] {
+            assert!(
+                matches!(worker_command(p, ["x"]), Err(SpawnError::Shell(_))),
+                "{p}"
+            );
+        }
+        for p in [
+            "python3",
+            "python.exe",
+            r"C:\Python312\python.exe",
+            r"C:\Users\a\venv\Scripts\python.exe",
+            "py",
+            "py.exe",
+            "/opt/venv/bin/python",
+        ] {
+            assert!(worker_command(p, ["w.py"]).is_ok(), "{p}");
+        }
         assert_eq!(
             worker_command("", ["a"]).unwrap_err(),
             SpawnError::EmptyProgram

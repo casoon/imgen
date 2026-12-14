@@ -7,10 +7,21 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Added
 
-- **Models:** catalogs for two public Apache-2.0 models in `catalogs/`, with engine parameters
-  for the local worker: a 4-bit MFLUX conversion of FLUX.1-schnell (text to image, 9.6 GB) and
-  FLUX.2 klein 4B (up to 4 reference images, 16.0 GB). Revisions, sizes and hashes are pinned;
-  neither has been run on hardware yet.
+- **Local:** a `diffusers` engine in the worker for Windows and Linux with an NVIDIA GPU (CUDA,
+  optional CPU offload and bitsandbytes 4/8-bit). The worker reports the GPU peak as the optional
+  `peak_vram_bytes` and answers GPU out-of-memory as `out_of_memory`, which imgen reports as a
+  resource limit. See [Windows and NVIDIA](https://casoon.github.io/imgen/docs/guides/windows-nvidia/);
+  not yet run on hardware.
+- **Local:** memory profiles `unified24`, `unified32`, `unified48`, `vram12`, `vram16`, `vram24`
+  and `--memory-gib N --memory-kind unified|vram`; on Windows and Linux the memory of the largest
+  NVIDIA GPU is read with `nvidia-smi`.
+- **Models:** catalog entries can name their `engine` (`mflux`, `diffusers`), `platforms` and a
+  `memory` requirement (measured or vendor figure). Routing and explicitly named models skip
+  entries for another platform or engine, with the reason in the plan.
+- **Models:** one prepared catalog, `catalogs/local.catalog.json`: FLUX.2 klein 4B (q4, q8, bf16),
+  Z-Image-Turbo and Qwen-Image-Edit-2511 for MFLUX on Apple Silicon, and FLUX.2 klein 4B and
+  Z-Image-Turbo for diffusers on NVIDIA, with engine parameter files per engine. All are public
+  Apache-2.0 repositories with pinned revisions and hashes; none has been run on hardware yet.
 - **Models:** `imgen models` with `list`, `info`, `pull`, `verify` and `remove`, backed by a
   versioned model catalog (id, revision, backend, quantization, capabilities, size limits,
   license, source). Downloads are resumable and checked by size and SHA-256; an interrupted

@@ -1,8 +1,0 @@
-{
-  "mflux-community/flux-1-schnell-mflux-q4": {
-    "class": "mflux.models.flux.variants.txt2img.flux:Flux1",
-    "model_config": "schnell",
-    "kwargs": {},
-    "path_kwarg": "model_path"
-  }
-}

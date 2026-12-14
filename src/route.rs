@@ -22,7 +22,7 @@ use crate::license::check_scene;
 use crate::local::resources::{
     admit, estimate_bytes, AdjustPolicy, EstimateParams, MemoryBudget, GIB,
 };
-use crate::models::catalog::{Catalog, JobRequirements, ModelEntry};
+use crate::models::catalog::{Catalog, JobRequirements, ModelEntry, Platform};
 use crate::models::store::ModelStore;
 use crate::project::manifest::{LocalityRule, Manifest, Prefer};
 use crate::project::resolve::ResolvedScene;
@@ -39,6 +39,10 @@ pub struct LocalLimits {
     pub adjust: AdjustPolicy,
     /// When given, a model must be installed there.
     pub store: Option<ModelStore>,
+    /// The host's platform; `None` when imgen has no name for it.
+    pub platform: Option<Platform>,
+    /// Worker engine the backend starts (`mflux`, `diffusers`, `fake`).
+    pub engine: String,
 }
 
 pub struct RouteContext<'a> {
@@ -169,6 +173,8 @@ fn check(
         .then_some(ctx.local)
         .flatten();
     if let Some(l) = local {
+        why.extend(entry.platform_mismatch(l.platform));
+        why.extend(entry.engine_mismatch(&l.engine));
         if l.store
             .as_ref()
             .is_some_and(|s| s.installed_dir(entry).is_none())
@@ -328,6 +334,8 @@ mod tests {
     use super::*;
     use crate::backend::mock::MockBackend;
     use crate::estimate::{Benchmarks, Measurement, PriceTable};
+    use crate::local::resources::BudgetProfile;
+    use crate::models::catalog::Platform;
     use crate::models::testutil::TempDir;
     use crate::project::resolve::resolve_scene_with;
     use crate::project::Project;
@@ -497,5 +505,194 @@ scenes:
             .rejected
             .iter()
             .any(|r| r.reasons.iter().any(|x| x.contains("commercial use"))));
+    }
+
+    /// One `local-worker` entry for the host/engine/memory tests; `extra` goes into the entry.
+    fn entry_json(id: &str, weights_gib: u64, extra: &str) -> String {
+        format!(
+            r#"{{"id":"{id}","revision":"r","backend":"local-worker",{extra}
+              "capabilities":{{"max_references":0}},
+              "limits":{{"min_side":256,"max_side":2048}},
+              "license":{{"spdx":"Apache-2.0","commercial_use":"allowed"}},
+              "source":{{"url":"https://example.invalid/m"}},
+              "files":[{{"path":"w.bin","sha256":"{}","size":{}}}]}}"#,
+            "0".repeat(64),
+            weights_gib * crate::local::resources::GIB
+        )
+    }
+
+    fn decide_local(
+        entries: &[String],
+        routing: &str,
+        platform: Option<Platform>,
+        engine: &str,
+        budget: MemoryBudget,
+    ) -> RouteDecision {
+        let catalog = Catalog::parse(&format!(
+            r#"{{"schema_version":1,"catalog_revision":"t","models":[{}]}}"#,
+            entries.join(",")
+        ))
+        .unwrap();
+        let (_dir, p) = project(routing, "");
+        let mut backend = mock();
+        backend.name = "local-worker".into();
+        let limits = LocalLimits {
+            budget,
+            estimate: EstimateParams::default(),
+            adjust: AdjustPolicy::Reject,
+            store: None,
+            platform,
+            engine: engine.into(),
+        };
+        let est = Estimator::default();
+        let ctx = RouteContext {
+            backend: Some(&backend),
+            local: Some(&limits),
+            estimator: &est,
+        };
+        let mut out = None;
+        let _ = resolve_scene_with(&p, 1, &catalog, &mut |s| {
+            let d = route(&ctx, &p.manifest, &catalog, s, 0);
+            let chosen = d.chosen.clone().ok_or_else(|| "none".to_string());
+            out = Some(d);
+            chosen
+        });
+        out.expect("routing ran")
+    }
+
+    #[test]
+    fn a_windows_host_gets_no_mflux_entry_and_the_reason_says_why() {
+        let entries = [
+            entry_json(
+                "t/mflux",
+                4,
+                r#""engine":"mflux","platforms":["macos-arm64","linux-x86_64"],"#,
+            ),
+            entry_json(
+                "t/diffusers",
+                4,
+                r#""engine":"diffusers","platforms":["windows-x86_64","linux-x86_64"],"#,
+            ),
+        ];
+        let b = MemoryBudget::profile(BudgetProfile::Vram16);
+        let win = Some(Platform::WindowsX86_64);
+
+        let d = decide_local(&entries, "", win, "diffusers", b);
+        assert_eq!(d.chosen.as_deref(), Some("t/diffusers"));
+        let rej = d.rejected.iter().find(|r| r.model == "t/mflux").unwrap();
+        assert!(
+            rej.reasons
+                .iter()
+                .any(|r| r.contains("not for windows-x86_64")),
+            "{:?}",
+            rej.reasons
+        );
+        assert!(rej.reasons.iter().any(|r| r.contains("needs engine mflux")));
+
+        // The mflux engine on Windows: nothing qualifies, every entry says why.
+        let d = decide_local(&entries, "", win, "mflux", b);
+        assert_eq!(d.chosen, None);
+        let rej = d
+            .rejected
+            .iter()
+            .find(|r| r.model == "t/diffusers")
+            .unwrap();
+        assert!(
+            rej.reasons
+                .iter()
+                .any(|r| r.contains("needs engine diffusers")),
+            "{:?}",
+            rej.reasons
+        );
+
+        // A Mac with the mflux engine gets the MFLUX entry.
+        let mac = Some(Platform::MacosArm64);
+        let d = decide_local(
+            &entries,
+            "",
+            mac,
+            "mflux",
+            MemoryBudget::profile(BudgetProfile::Unified16),
+        );
+        assert_eq!(d.chosen.as_deref(), Some("t/mflux"));
+
+        // An unnamed host platform never matches a restricted entry; an unrestricted one runs.
+        let d = decide_local(&entries, "", None, "mflux", b);
+        assert_eq!(d.chosen, None);
+        let open = [entry_json("t/open", 4, r#""engine":"mflux","#)];
+        assert_eq!(
+            decide_local(&open, "", None, "mflux", b).chosen.as_deref(),
+            Some("t/open")
+        );
+        // The fake engine loads nothing and accepts any entry.
+        let d = decide_local(&entries, "", win, "fake", b);
+        assert_eq!(d.chosen.as_deref(), Some("t/diffusers"));
+    }
+
+    #[test]
+    fn a_16_gb_unified_host_gets_the_small_entry_of_a_family_when_both_fit() {
+        let entries = [
+            entry_json("t/klein-bf16", 15, ""),
+            entry_json("t/klein-q8", 8, ""),
+            entry_json("t/klein-q4", 4, ""),
+        ];
+        let u16 = MemoryBudget::profile(BudgetProfile::Unified16);
+        // bf16 (15 GiB) cannot fit 12 GiB usable; of q8 and q4 the lightest wins.
+        let d = decide_local(
+            &entries,
+            "routing: { prefer: [lightest] }",
+            Some(Platform::MacosArm64),
+            "mflux",
+            u16,
+        );
+        assert_eq!(d.chosen.as_deref(), Some("t/klein-q4"));
+        assert!(d.rejected.iter().any(|r| r.model == "t/klein-bf16"));
+        // Without a preference the catalog order decides.
+        let d = decide_local(&entries, "", Some(Platform::MacosArm64), "mflux", u16);
+        assert_eq!(d.chosen.as_deref(), Some("t/klein-q8"));
+        // A bigger Mac admits bf16 as well; lightest still picks q4.
+        let u48 = MemoryBudget::profile(BudgetProfile::Unified48);
+        let d = decide_local(
+            &entries,
+            "routing: { prefer: [lightest] }",
+            Some(Platform::MacosArm64),
+            "mflux",
+            u48,
+        );
+        assert_eq!(d.ranked.len(), 3);
+        assert_eq!(d.chosen.as_deref(), Some("t/klein-q4"));
+    }
+
+    #[test]
+    fn a_catalog_memory_figure_replaces_the_estimate_from_file_sizes() {
+        let heavy_on_disk_light_in_ram = entry_json(
+            "t/light-ram",
+            20,
+            r#""memory":{"peak_bytes":3221225472,"kind":"vram","source":"measured"},"#,
+        );
+        let light_on_disk_heavy_in_ram = entry_json(
+            "t/heavy-ram",
+            1,
+            r#""memory":{"peak_bytes":15032385536,"kind":"vram","source":"vendor","note":"~14 GiB"},"#,
+        );
+        let entries = [light_on_disk_heavy_in_ram, heavy_on_disk_light_in_ram];
+        let d = decide_local(
+            &entries,
+            "routing: { prefer: [lightest] }",
+            Some(Platform::LinuxX86_64),
+            "mflux",
+            MemoryBudget::profile(BudgetProfile::Vram12),
+        );
+        assert_eq!(d.chosen.as_deref(), Some("t/light-ram"));
+        assert_eq!(
+            d.ranked[0].memory_bytes,
+            Some(3 * crate::local::resources::GIB)
+        );
+        let rej = d
+            .rejected
+            .iter()
+            .find(|r| r.model == "t/heavy-ram")
+            .unwrap();
+        assert!(rej.reasons[0].contains("budget"), "{:?}", rej.reasons);
     }
 }

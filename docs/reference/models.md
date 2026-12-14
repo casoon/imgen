@@ -10,7 +10,9 @@ not use the catalog.
 
 ## Catalog file
 
-A JSON file with an explicit schema version (currently `1`). Unknown fields, duplicate ids, unsafe
+A JSON file with an explicit schema version (currently `1`). `engine`, `platforms` and `memory`
+are optional additions within version 1: older catalogs load unchanged, but an older imgen rejects
+a catalog that uses them (unknown fields are refused). Unknown fields, duplicate ids, unsafe
 ids or file paths (`..`, absolute paths) and malformed hashes are rejected when the file is loaded.
 
 | Field | Meaning |
@@ -19,6 +21,9 @@ ids or file paths (`..`, absolute paths) and malformed hashes are rejected when 
 | `id` | `owner/name`, unique. |
 | `revision` | Pinned model revision; an install of another revision does not count. |
 | `backend`, `quantization` | Adapter that runs the model and the quantization, if any. |
+| `engine` | Optional, only for backend `local-worker`: worker engine that loads the model, `mflux` or `diffusers`. Absent means `mflux`, so catalogs from before this field keep working. Routing skips the entry when the selected `--engine` differs (the `fake` test engine accepts any). |
+| `platforms` | Optional list of `macos-arm64`, `linux-x86_64`, `windows-x86_64`, `linux-arm64`. Absent means no restriction; an empty list is rejected. A local backend skips the entry on any other host. |
+| `memory` | Optional runtime need: `peak_bytes`, `kind` (`unified` or `vram`), `source` (`measured`, `vendor` or `estimate`) and an optional `note`. When present, admission and `lightest` use `peak_bytes` instead of the estimate from the file sizes (weights, 1 GiB overhead, working memory per pixel). The figure counts as the whole need and does not grow with the image size, so a job that exceeds it cannot be rescued by downscaling. `kind` is for the reader; it is not compared with the budget. |
 | `capabilities` | `max_references`, `aspect_ratios`, named `features`. |
 | `limits` | `min_side`, `max_side`, optional `max_pixels`. |
 | `license`, `source` | SPDX identifier (optional URL, `commercial_use`, `restrictions`) and base download URL. A missing `commercial_use` means unknown; see [Project manifest](../project/#licenses-and-provenance). |
@@ -28,7 +33,9 @@ ids or file paths (`..`, absolute paths) and malformed hashes are rejected when 
 `Catalog::check_job` rejects a job before it starts when the model is unknown, a required
 capability is missing (more reference images than supported, an unlisted feature) or the size is
 outside the limits. A sample catalog with two fixture entries lives in
-`fixtures/models/catalog.fixture.json`; it needs no GPU. imgen ships no catalog of real models.
+`fixtures/models/catalog.fixture.json`; it needs no GPU. A prepared catalog of real models for MFLUX (Apple Silicon) and diffusers
+(NVIDIA) lives in `catalogs/local.catalog.json`; see
+[Local prototype runbook](../local-prototype/#prepared-catalogs).
 
 ## Commands
 

@@ -350,6 +350,9 @@ mod tests {
             revision: "r1".into(),
             backend: "mock".into(),
             quantization: None,
+            engine: None,
+            platforms: None,
+            memory: None,
             capabilities: ModelCapabilities::default(),
             limits: SizeLimits {
                 min_side: 64,

@@ -31,34 +31,64 @@ numbers into the project plan only from those files.
 
 ## Prepared catalogs
 
-Two catalogs in `catalogs/` cover the two runs. Revision, file sizes and SHA-256 hashes come from
-the Hugging Face API at the pinned commit; both repositories are public (not gated) and
-Apache-2.0. Size limits marked conservative below are not from the model documentation.
+One catalog, `catalogs/local.catalog.json`, holds every prepared model, because routing
+(`model: auto`) chooses only within a single catalog. Each entry names its `engine` and
+`platforms`, so a host sees only the entries it can run. Two engine parameter files sit next to it,
+keyed by model id: `catalogs/mflux.engine-params.json` and `catalogs/diffusers.engine-params.json`;
+they replace the hand-written `params.json` of step 2 when you run through `imgen apply`.
 
-| Catalog | Model | Use | Download | Notes |
+Revision, file sizes and SHA-256 hashes come from the Hugging Face API at the pinned commit. All
+repositories are public (not gated) and Apache-2.0. Sizes are the download in GB (10^9) summed over
+the listed files. Reference counts and size limits marked "conservative" are not from the model
+documentation. No runtime memory has been measured; where a figure exists it is the vendor's and is
+stored as `memory` in the entry, otherwise imgen estimates from the file sizes.
+
+| Class | Model (catalog id) | Engine | Download | Source of the figures |
 | --- | --- | --- | --- | --- |
-| `flux1-schnell.catalog.json` | `mflux-community/flux-1-schnell-mflux-q4` | 16:9 text-to-image | 9.6 GB | Community 4-bit conversion of FLUX.1-schnell for MFLUX; no reference images; sides 256 to 1024 (conservative). |
-| `flux2-klein-4b.catalog.json` | `black-forest-labs/FLUX.2-klein-4B` | reference-guided scene | 16.0 GB | bf16; up to 4 references (from the provider's API reference); sides 64 to 2048, 4 MP. |
+| Mac, 16 GB | `mflux-community/flux2-klein-4b-mflux-q4` | mflux | 4.6 GB | Tree API; up to 4 references (provider's API reference). Weights fit the 12 GiB budget. |
+| Mac, 24 to 32 GB | `mflux-community/flux2-klein-4b-mflux-q8` | mflux | 8.6 GB | Tree API; the card's "17.1 GB" for q8 is wrong, the listed files sum to 8.6 GB. |
+| Mac, 48 GB and up | `black-forest-labs/FLUX.2-klein-4B` (bf16) | mflux | 16.0 GB | Tree API; MFLUX loads the Diffusers-layout files through `model_path` (not yet verified). |
+| Mac, optional | `mflux-community/z-image-turbo-mflux-q8` | mflux | 11.0 GB | Tree API; text-to-image only; MFLUX `ZImageTurbo` and `z_image_turbo` (MFLUX docs). Size limits conservative. |
+| Mac, 48 GB and up, optional | `mflux-community/qwen-image-edit-2511-mflux-q4` | mflux | 29.0 GB | Tree API; MFLUX `QwenImageEdit` with `qwen_image_edit_2511` (MFLUX docs). Needs at least one reference. 3 references and the size limits are conservative (the 2509 card names 1 to 3 images as best). |
+| NVIDIA, 16 GB and up | `black-forest-labs/FLUX.2-klein-4B-diffusers` | diffusers | 16.0 GB | Tree API; same repository and revision as the bf16 entry above, Diffusers layout with `model_index.json` and `scheduler/`. Memory: about 13 GB VRAM, vendor figure (model card). |
+| NVIDIA, 24 GB and up, optional | `Tongyi-MAI/Z-Image-Turbo` | diffusers | 32.8 GB | Tree API; text-to-image only; the weights are stored in fp32 and loaded as bf16. Memory: 16 GB VRAM, vendor figure (model card, "fits comfortably within 16G VRAM"). |
 
-Each catalog has an engine parameter file next to it (`*.engine-params.json`, keyed by model id),
-which replaces the hand-written `params.json` of step 2 when you run through `imgen apply`.
+The bf16 Mac entry and the NVIDIA FLUX.2 klein entry use the same Hugging Face repository but need
+different file sets, so they have different ids; the suffix `-diffusers` is imgen's, not the
+repository's. Left out: Qwen-Image-Edit-2511 for NVIDIA (the repository is public and
+Apache-2.0, but no GPU memory need is documented) and an 8 GB NVIDIA entry (no measurement).
+
+Catalog order is quality first within a model family, because without `routing.prefer` the first
+qualifying entry wins: klein bf16, q8, q4, then Z-Image, then Qwen-Image-Edit. A host therefore gets
+the largest klein that fits its memory budget. Z-Image and Qwen-Image-Edit come after klein and are
+reached by naming the model. Qwen-Image-Edit cannot generate without a reference image. On a Mac
+with 16 GB, `routing.prefer: [lightest]` pins the choice to q4; without it the size estimate admits
+q8 for 1024x576.
 
 ```sh
-imgen models --catalog catalogs/flux1-schnell.catalog.json pull mflux-community/flux-1-schnell-mflux-q4
-imgen models --catalog catalogs/flux2-klein-4b.catalog.json pull black-forest-labs/FLUX.2-klein-4B
+imgen models --catalog catalogs/local.catalog.json pull mflux-community/flux2-klein-4b-mflux-q4
+imgen models --catalog catalogs/local.catalog.json pull black-forest-labs/FLUX.2-klein-4B-diffusers
 ```
 
-A project then runs with the local backend, for example:
+A project then runs with the local backend, for example on a Mac:
 
 ```sh
 imgen apply --backend local --worker worker/imgen_worker.py --engine mflux \
-  --catalog catalogs/flux2-klein-4b.catalog.json \
-  --engine-params catalogs/flux2-klein-4b.engine-params.json
+  --catalog catalogs/local.catalog.json \
+  --engine-params catalogs/mflux.engine-params.json
 ```
 
+On Windows or Linux with an NVIDIA GPU, use `--engine diffusers` and
+`--engine-params catalogs/diffusers.engine-params.json`. The diffusers parameters are
+`pipeline` (`diffusers:<Class>`), `torch_dtype`, `offload` (`null`, `model` or `sequential`),
+`quantization`, `kwargs` and `path_kwarg`. FLUX.2 klein uses `model` offload; Z-Image-Turbo runs
+without offload.
+
 Not yet verified: that `pull` completes against the Hugging Face CDN, that MFLUX loads the
-pre-quantized schnell directory without a quantize setting, and whether MFLUX needs the 78-byte
-`manifest.json` of that repository (it is listed to be safe).
+pre-quantized directories without a quantize setting (the three klein and Z-Image/Qwen repositories
+carry the level in the weights), that the Qwen-Image-Edit-2511 repository works with
+`qwen_image_edit_2511` (its card names `--base-model qwen-image-edit`), and whether MFLUX needs the
+78-byte `manifest.json` of the Qwen repository (it is listed to be safe).
 
 ## 1. Check the worker sees MFLUX
 

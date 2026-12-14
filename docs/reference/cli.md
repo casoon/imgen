@@ -120,11 +120,24 @@ Any other prompt, including these words inside a longer prompt, works as before.
 | --- | --- |
 | `--worker FILE` | The worker script (`worker/imgen_worker.py`), or `$IMGEN_WORKER`. Required to run jobs, not to plan. |
 | `--python PROGRAM` | Interpreter for the script, or `$IMGEN_PYTHON`; default `python3`. |
-| `--engine mflux\|fake` | Engine inside the worker; default `mflux`. `fake` writes flat grey images for tests. |
+| `--engine mflux\|diffusers\|fake` | Engine inside the worker; default `mflux`. Routing only offers catalog models for that engine. `diffusers` runs on an NVIDIA GPU with torch and diffusers, see [Windows and Linux with NVIDIA](../../guides/windows-nvidia/). `fake` writes flat grey images for tests and accepts every catalog entry. |
 | `--engine-params FILE` | JSON object: model id to engine parameters passed to the worker. |
 | `--models-dir DIR` | Model store, or `$IMGEN_MODELS_DIR`, default `~/.imgen/models`. |
-| `--memory-profile unified16\|vram8` | Memory budget; default: detected (macOS). |
+| `--memory-profile NAME` | Memory budget by name: `unified16`, `unified24`, `unified32`, `unified48` (Apple Silicon, shared memory) or `vram8`, `vram12`, `vram16`, `vram24` (dedicated GPU memory). Default: detected, see below. |
+| `--memory-gib N` `--memory-kind unified\|vram` | Any other size, in GiB; both flags together. Not combinable with `--memory-profile`. |
 | `--allow-downscale` | Explicit consent that a job which does not fit the budget runs smaller (same aspect ratio). Without it such a job is refused with the numbers. |
+
+**Memory budget.** A job may use 75 % of unified memory or 90 % of VRAM (placeholders until
+measured values exist). Without a flag imgen detects the memory: unified memory on macOS
+(`sysctl -n hw.memsize`); on Windows and Linux the VRAM of the largest NVIDIA GPU
+(`nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits`). Both programs run without
+a shell. If `nvidia-smi` is missing or fails, or the system is another one, imgen stops and asks
+for `--memory-profile` or `--memory-gib` with `--memory-kind`.
+
+**Platform and engine.** Routing excludes a catalog model whose `platforms` do not list the host
+(`macos-arm64`, `linux-x86_64`, `windows-x86_64`, `linux-arm64`, from the OS and CPU of the
+binary) or whose `engine` is not the selected `--engine`; the plan says why (`not for
+windows-x86_64`, `needs engine diffusers`). See [Model catalog](../models/).
 
 The local backend is not used unless `--backend local` says so, and a cloud backend is not used
 unless `--backend replicate` or the manifest says so: choosing one never enables the other.

@@ -1,0 +1,32 @@
+{
+  "black-forest-labs/FLUX.2-klein-4B": {
+    "class": "mflux.models.flux2.variants:Flux2KleinEdit",
+    "model_config": "flux2_klein_4b",
+    "kwargs": {},
+    "path_kwarg": "model_path"
+  },
+  "mflux-community/flux2-klein-4b-mflux-q8": {
+    "class": "mflux.models.flux2.variants:Flux2KleinEdit",
+    "model_config": "flux2_klein_4b",
+    "kwargs": {},
+    "path_kwarg": "model_path"
+  },
+  "mflux-community/flux2-klein-4b-mflux-q4": {
+    "class": "mflux.models.flux2.variants:Flux2KleinEdit",
+    "model_config": "flux2_klein_4b",
+    "kwargs": {},
+    "path_kwarg": "model_path"
+  },
+  "mflux-community/z-image-turbo-mflux-q8": {
+    "class": "mflux.models.z_image:ZImageTurbo",
+    "model_config": "z_image_turbo",
+    "kwargs": {},
+    "path_kwarg": "model_path"
+  },
+  "mflux-community/qwen-image-edit-2511-mflux-q4": {
+    "class": "mflux.models.qwen.variants.edit.qwen_image_edit:QwenImageEdit",
+    "model_config": "qwen_image_edit_2511",
+    "kwargs": {},
+    "path_kwarg": "model_path"
+  }
+}
