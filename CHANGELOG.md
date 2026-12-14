@@ -128,12 +128,14 @@ All notable changes to this project are documented in this file. The format foll
 - **Build:** `apply` plans again with the options of the run (estimates, budget, routing), so a
   plan made with them is not rejected as stale. Selecting a candidate no longer depends on cloud
   consent, because it sends nothing.
-- **Internals:** release builds use thin LTO and one codegen unit: the binary is about 17 percent
-  smaller; a clean release build takes longer.
+- **Release:** the published release binaries are built with the new `dist` profile (thin LTO,
+  one codegen unit) and are about 17 percent smaller; `cargo build --release` and
+  `cargo install` keep the Cargo defaults and stay fast.
 - **Worker:** the `fake` test engine now writes a flat image of the requested size instead of
   1x1 pixel.
-- **CLI:** a batch job or `defaults` with a field imgen does not know now prints a warning
-  instead of ignoring it silently; the field is still not sent to the provider.
+- **CLI:** a prompt file whose jobs or `defaults` carry a field imgen does not know is now
+  refused before any request, with every unknown field named; before, such fields were ignored
+  silently. Remove or rename them to run the file again.
 - **Internals:** the source is split into modules. Replicate now sits behind a backend contract
   (typed request, result, capabilities, errors and job status; asynchronous trait). The command
   line, the prompt file format and the requests sent to Replicate are unchanged. See

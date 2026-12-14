@@ -12,7 +12,7 @@ use crate::backend::replicate::ReplicateBackend;
 use crate::backend::{
     run_job_with_consent, GenerationRequest, ImageBackend, OutputFormat, PollOptions,
 };
-use crate::batch::{build_jobs, request_for, unknown_field_warnings};
+use crate::batch::{build_jobs, check_unknown_fields, request_for};
 use crate::cli::{Cli, Command};
 use crate::project::build_cmd::{self, ApplyArgs, GenerateArgs, Io, PlanArgs};
 use crate::project::review_cmd;
@@ -179,9 +179,7 @@ async fn run() -> Result<u8> {
     ensure_egress(backend.name(), backend.locality(), CONSENT)?;
 
     let jobs = build_jobs(&cli)?;
-    for warning in unknown_field_warnings(&jobs) {
-        eprintln!("{warning}");
-    }
+    check_unknown_fields(&jobs)?;
 
     // Resolve all unique models upfront to avoid redundant API calls.
     let mut seen: Vec<&str> = Vec::new();

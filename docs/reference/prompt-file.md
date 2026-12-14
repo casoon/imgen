@@ -18,9 +18,9 @@ required `jobs` array. Anything else is rejected before a request is sent.
 | `model` | string | no | Replicate model, `owner/name`. |
 | `webp` | number | no | Save as WebP with this quality (0–100). |
 
-Fields not listed here are not used. A run prints a warning for each one
-(`Warning: job 2 (out/b.png): unknown field "guidance" is not supported and is ignored`), so a
-provider parameter is never dropped without a trace. imgen does not forward them to the provider.
+Fields not listed here are refused: imgen stops before sending any request and names every
+unknown field (`job 2 (out/b.png): unknown field "guidance"`), so a provider parameter or a typo
+is never dropped without a trace. imgen does not forward unknown fields to the provider.
 
 ## Defaults
 

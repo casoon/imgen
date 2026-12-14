@@ -8,7 +8,7 @@ use crate::backend::{GenerationRequest, OutputFormat};
 use crate::cli::Cli;
 
 /// Fields a job or the defaults carry that this tool does not know. They are never sent to the
-/// provider and never dropped silently: a run warns, a conversion refuses.
+/// provider and never dropped silently: a run and a conversion both refuse the file.
 type Extra = BTreeMap<String, serde_json::Value>;
 
 #[derive(Debug, Deserialize)]
@@ -94,20 +94,29 @@ pub fn build_jobs(cli: &Cli) -> Result<Vec<PromptJob>> {
     }
 }
 
-/// One warning per unknown field of a job: the field is not used, and the user is told.
-pub fn unknown_field_warnings(jobs: &[PromptJob]) -> Vec<String> {
-    jobs.iter()
+/// Refuse a batch that carries fields this tool does not know, before any request is sent.
+/// Every unknown field of every job is named, so one run shows all of them.
+pub fn check_unknown_fields(jobs: &[PromptJob]) -> Result<()> {
+    let problems: Vec<String> = jobs
+        .iter()
         .enumerate()
         .flat_map(|(i, job)| {
             job.extra.keys().map(move |k| {
                 format!(
-                    "Warning: job {} ({}): unknown field \"{k}\" is not supported and is ignored",
+                    "  job {} ({}): unknown field \"{k}\"",
                     i + 1,
                     job.out.display()
                 )
             })
         })
-        .collect()
+        .collect();
+    if problems.is_empty() {
+        return Ok(());
+    }
+    bail!(
+        "the prompt file contains fields imgen does not support; remove or rename them:\n{}",
+        problems.join("\n")
+    )
 }
 
 /// The request one job sends: job value, then `defaults` (already merged), then CLI flag.
@@ -213,26 +222,23 @@ mod tests {
     }
 
     #[test]
-    fn unknown_fields_are_kept_and_reported_never_dropped_silently() {
-        // CLI-002 AK-02: a provider parameter this tool does not know stays visible.
+    fn unknown_fields_are_kept_and_refuse_the_run() {
+        // CLI-002 AK-02: a provider parameter this tool does not know is never dropped silently.
         let (defaults, jobs) = parse(
             r#"{"defaults":{"guidance":3.5},
                 "jobs":[{"prompt":"a","out":"a.png","seed":1,"num_outputs":2}]}"#,
         )
         .unwrap();
-        assert_eq!(jobs.len(), 1, "the job still runs");
+        assert_eq!(jobs.len(), 1);
         let keys: Vec<&str> = jobs[0].extra.keys().map(String::as_str).collect();
         assert_eq!(keys, ["num_outputs", "seed"]);
         assert_eq!(jobs[0].extra["seed"], serde_json::json!(1));
         assert!(defaults.extra.contains_key("guidance"));
 
-        let warnings = unknown_field_warnings(&jobs);
-        assert_eq!(warnings.len(), 2);
-        assert!(
-            warnings.iter().any(|w| w.contains("\"seed\"")),
-            "{warnings:?}"
-        );
-        assert!(warnings.iter().all(|w| w.contains("a.png")), "{warnings:?}");
+        let err = check_unknown_fields(&jobs).unwrap_err().to_string();
+        assert!(err.contains("\"seed\""), "{err}");
+        assert!(err.contains("\"num_outputs\""), "{err}");
+        assert!(err.contains("a.png"), "{err}");
     }
 
     #[test]
@@ -250,15 +256,16 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(jobs[0].extra["guidance"], serde_json::json!(3.5));
         assert_eq!(jobs[1].extra["guidance"], serde_json::json!(7));
-        assert_eq!(unknown_field_warnings(&jobs).len(), 2);
+        let err = check_unknown_fields(&jobs).unwrap_err().to_string();
+        assert_eq!(err.matches("\"guidance\"").count(), 2, "{err}");
     }
 
     #[test]
-    fn known_fields_produce_no_warning() {
+    fn known_fields_pass_the_check() {
         let (_, jobs) =
             parse(r#"[{"prompt":"a","out":"a.png","width":1,"height":2,"model":"o/m","webp":70}]"#)
                 .unwrap();
-        assert!(unknown_field_warnings(&jobs).is_empty());
+        check_unknown_fields(&jobs).unwrap();
     }
 
     #[test]
@@ -314,7 +321,7 @@ mod tests {
                 && r.references.is_empty()
                 && r.seed.is_none()
                 && r.steps.is_none()));
-        assert!(unknown_field_warnings(&jobs).is_empty());
+        check_unknown_fields(&jobs).unwrap();
         assert_eq!(jobs[1].out, PathBuf::from("output/neon_city.png"));
     }
 
