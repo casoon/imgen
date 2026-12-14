@@ -1,0 +1,7 @@
+project my-project  plan 44f2703b46e9
+  create    harbor  -> output/harbor.png  (1 job(s))
+      no lock entry: the scene was never built
+  create    lighthouse  -> output/lighthouse.png  (1 job(s))
+      no lock entry: the scene was never built
+2 job(s) to run; create 2, update 0, unchanged 0, missing 0, blocked 0, orphan 0
+estimate: time unknown, cost unknown

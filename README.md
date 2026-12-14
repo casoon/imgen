@@ -2,8 +2,9 @@
 
 CLI tool to generate images via the [Replicate API](https://replicate.com/). Works with any image generation model on Replicate.
 
-**Status:** imgen is feature-complete and no longer actively developed. It works as documented
-against the Replicate API; issues and pull requests may not be answered.
+**Status:** in active development. Single prompts, JSON batches and projects run against the
+Replicate API; the local backend (MFLUX on Apple Silicon) is experimental and has not yet been run
+on real hardware.
 
 **Website and documentation:** [casoon.github.io/imgen](https://casoon.github.io/imgen/)
 

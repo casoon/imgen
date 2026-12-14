@@ -11,8 +11,8 @@ export default defineConfig({
       name: 'imgen',
       casoon: { path: '/ki-automatisierung/', label: 'KI-Automatisierung' },
       description:
-        'A Rust CLI that generates images with any Replicate model, from a single prompt or a JSON batch file.',
-      tagline: 'Image generation CLI for Replicate',
+        'A Rust CLI that builds image series from a project manifest: plan, apply, review and export, with Replicate or an experimental local backend. Also a library, an HTTP API and an MCP server.',
+      tagline: 'Image series build system for the command line',
       repo: 'casoon/imgen',
       license: 'MIT',
       branch: 'master',

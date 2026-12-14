@@ -1,0 +1,38 @@
+# imgen project. Check it with `imgen validate`, see what would run with `imgen plan`,
+# build with `imgen apply`. Paths are relative to this directory.
+# Reference images go under assets[].references (e.g. `- path: refs/hero.png`).
+schema_version: 1
+
+project:
+  id: my-project
+  default_profile: draft
+
+defaults:
+  seed: { rule: per_scene }
+
+backend:
+  # Cloud backends only run with `--backend replicate` or when this is true.
+  allow_cloud: false
+
+profiles:
+  - id: draft
+    model: black-forest-labs/flux-1.1-pro
+    width: 1024
+    height: 576
+    variants: 1
+
+assets:
+  - id: house-style
+    kind: style
+    description: Soft watercolor illustration with muted colors
+
+scenes:
+  - id: harbor
+    prompt: A small harbor town at dawn, fishing boats at the pier
+    assets: [house-style]
+  - id: lighthouse
+    prompt: A lighthouse on a cliff in a storm
+    assets: [house-style]
+
+outputs:
+  - { id: images, dir: output, format: png }

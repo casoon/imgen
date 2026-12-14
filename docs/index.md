@@ -4,8 +4,9 @@ description: What imgen does, what it needs, and how this documentation is organ
 order: 0
 ---
 
-**Status:** imgen is feature-complete and no longer actively developed. It works as documented
-against the Replicate API; issues and pull requests may not be answered.
+**Status:** in active development. Single prompts, JSON batches and projects run against the
+Replicate API; the local backend (MFLUX on Apple Silicon) is experimental and has not yet been run
+on real hardware.
 
 imgen is a command-line tool that generates images through the
 [Replicate API](https://replicate.com/). You pass a prompt, it creates a prediction, waits for the

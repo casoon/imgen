@@ -1,21 +1,18 @@
 ---
-import { readFile } from 'node:fs/promises';
 import {
   Badge,
   Badges,
-  BuildOutput,
   Button,
   CodeBlock,
-  Facts,
   Faq,
-  Features,
   Hero,
   Install,
   Quickstart,
-  ReleaseHighlights,
+  Section,
+  Split,
+  StatBand,
 } from '@casoon/pages-theme/components';
 import Base from '@casoon/pages-theme/layouts/Base.astro';
-import { parseChangelog } from '@casoon/pages-theme/lib/changelog';
 import { url } from '@casoon/pages-theme/lib/url';
 import config from 'virtual:casoon-pages/config';
 import gallery from '../../../examples/gallery/gallery.json';
@@ -23,6 +20,7 @@ import gallery from '../../../examples/gallery/gallery.json';
 import batchSvg from '../../captures/batch.svg?url';
 import Diagram from '../components/Diagram.astro';
 import { galleryImages } from '../showcase';
+import { captures, commands, stats } from '../start-page';
 
 const strip = gallery.images.slice(0, 4).map((img) => ({
   ...img,
@@ -30,63 +28,154 @@ const strip = gallery.images.slice(0, 4).map((img) => ({
   href: url(`showcase/gallery-${img.file.replace(/\.webp$/, '')}/`),
 }));
 
-const quickstart = `# Token from replicate.com/account/api-tokens
-export REPLICATE_API_TOKEN="r8_your_token_here"
-
-# One image with the default model (FLUX 1.1 Pro)
-imgen "A sunset over the ocean" --out sunset.png
-
-# Many images from a JSON file
-imgen --prompt-file prompts.json`;
-
-// Skip "Unreleased": it has no version to show as "New in v…" yet.
-const latestRelease = config.changelog
-  ? parseChangelog(await readFile(config.changelog, 'utf8')).find(
-      (r) => r.version.toLowerCase() !== 'unreleased'
-    )
-  : undefined;
+const alternates = [
+  { lang: 'en' as const, href: url('') },
+  { lang: 'de' as const, href: url('de/') },
+];
 ---
 
-<Base>
+<Base alternates={alternates}>
   <Hero
-    title="Images from the command line."
-    lead="imgen sends a prompt to any image model on Replicate, waits for the prediction and saves the result as PNG or WebP. It reads each model's schema to send the size the way that model expects, and runs whole batches from one JSON file."
+    title="Image series, built from a project manifest."
+    lead="imgen reads a YAML manifest of assets and scenes, plans what has to be generated and runs only that, on Replicate or on a local model. It keeps every candidate, lets you review and select, and exports the chosen images with a storyboard."
   >
-    <Install
-      commands={[
-        { label: 'sh', command: 'curl -fsSL https://raw.githubusercontent.com/casoon/imgen/master/install.sh | sh' },
-        { label: 'cargo', command: 'cargo install --git https://github.com/casoon/imgen' },
-      ]}
-    />
+    <Install commands={commands.install} />
     <Badges>
       <Badge>MIT</Badge>
       <Badge>v{config.version}</Badge>
       <Badge>Rust CLI</Badge>
       <Badge>macOS + Linux</Badge>
     </Badges>
+    <div slot="output" class="hero-out">
+      <CodeBlock
+        code={`$ imgen plan my-project --backend replicate\n${captures.plan}`}
+        lang="text"
+        title="imgen plan"
+        label="Output"
+      />
+    </div>
+  </Hero>
+
+  <StatBand
+    items={[
+      { value: stats.projectCommands, label: 'project subcommands, from init to export' },
+      { value: stats.exitCodes, label: 'documented exit codes, 3 meaning work is left' },
+      { value: stats.mcpTools, label: 'MCP tools for the same project' },
+      { value: stats.releaseTargets, label: 'prebuilt release targets' },
+    ]}
+  />
+
+  <Split
+    title="Projects are YAML manifests"
+    lead="A project is a versioned YAML file (`imgen.yaml`) with visual resources (figures, places, objects, styles with state variants), scenes, profiles and outputs. `imgen validate` reports unknown fields, duplicate ids, missing references and cycles with file, line and path; `imgen init` writes this example."
+    points={[
+      'Scenes resolve in the order scene, profile, default and are never resized silently.',
+      'Reference images are ordered by role and priority and rejected when a model takes fewer.',
+      'Rights and licenses are tracked; commercial scenes with unclear models or assets are blocked by default.',
+    ]}
+    links={[{ label: 'Project manifest', href: url('docs/reference/project/') }]}
+  >
+    <CodeBlock code={captures.manifest} lang="yaml" title="imgen.yaml" label="YAML" />
+  </Split>
+
+  <Section
+    title="From manifest to exported images"
+    lead="`plan` shows what would run and sends nothing. `apply` runs only the planned jobs and records the result in a lockfile. `review` compares the candidates, `export` writes the selected images."
+  >
+    <Diagram name="project-flow" format="svg" narrow={{ width: 320, height: 620 }} />
+    <p class="note">
+      Fingerprints cover the resolved request, reference bytes, model revision and backend
+      version. <code>imgen.lock</code> is portable and deterministic; a second <code>apply</code> runs no job.
+    </p>
+    <div class="links">
+      <Button href={url('docs/reference/build/')} variant="secondary">Build engine</Button>
+      <Button href={url('docs/reference/cli/')} variant="quiet">CLI reference →</Button>
+    </div>
+  </Section>
+
+  <Split
+    title="Review candidates, then export"
+    lead="Every generated image is kept as a candidate in a content-addressed cache. `imgen review` lists assessments and a ranking, which is advice only; a manual `select` or `approve` beats it. `imgen export` writes `<scene>.<ext>` plus `storyboard.json`, with optional deterministic resize and re-encoding as derived files."
+    reverse
+    links={[{ label: 'Export', href: url('docs/reference/build/#export') }]}
+  >
+    <CodeBlock code={commands.review} lang="shell" title="terminal" label="Shell" />
+  </Split>
+
+  <Section
+    title="Cost estimates and a budget"
+    lead="Run times and cloud costs come from your own measurements and price list. Anything without a matching entry stays unknown, and `--max-cost` blocks cloud jobs whose cost exceeds the limit or is unknown, before anything is sent. The price list in the repository contains example numbers and says so."
+    links={[{ label: 'Estimates and budget', href: url('docs/reference/build/#estimates-and-budget') }]}
+  >
+    <CodeBlock
+      code={`$ imgen plan my-project --backend replicate --prices prices.example.json --max-cost 0.01\n${captures.budget}`}
+      lang="text"
+      title="imgen plan --max-cost"
+      label="Output"
+     
+    />
+  </Section>
+
+  <Section
+    title="A catalog of models, installed and verified"
+    lead="`imgen models` works on a versioned catalog (id, revision, backend, quantization, capabilities, size limits, license, source). Downloads are resumable and checked by size and SHA-256, `verify` works offline, `remove` deletes only what imgen installed. A scene with `model: auto` gets its model by capability, and the plan says why."
+    links={[{ label: 'Model catalog and store', href: url('docs/reference/models/') }]}
+  >
+    <CodeBlock
+      code={`$ imgen models list --catalog catalog.fixture.json\n${captures.models}`}
+      lang="text"
+      title="imgen models list"
+      label="Output"
+    />
+    <p class="note">The catalog here is the test fixture of the repository; its models are placeholders.</p>
+  </Section>
+
+  <Split
+    eyebrow="Experimental"
+    title="Local inference on Apple Silicon: not yet run on hardware"
+    lead="`--backend local` runs jobs in a persistent worker process (`worker/imgen_worker.py`, engine MFLUX) and never sends anything out. The protocol, the memory budget (profiles for 16 GB unified memory and 8 GB VRAM) and the admission of jobs are implemented and tested with a fake engine. The MFLUX engine has not been run on hardware yet, and the memory estimates are unmeasured placeholders."
+    links={[
+      { label: 'Local worker', href: url('docs/reference/worker-protocol/') },
+      { label: 'Prototype runbook', href: url('docs/reference/local-prototype/') },
+    ]}
+  >
+    <CodeBlock code={commands.local} lang="shell" title="terminal" label="Shell" wrap />
+  </Split>
+
+  <Split
+    title="Library, HTTP API and MCP server"
+    lead="The crate is a Rust library with a thin binary: `imgen::api` plans and applies a project without a command line. `imgen serve` (HTTP API) and `imgen mcp` (MCP tools over stdio) are Cargo features that the standard binary leaves out. Both work only on projects registered with `--project` and use a cloud backend only when the request names it."
+    reverse
+    links={[
+      { label: 'Rust library', href: url('docs/reference/library/') },
+      { label: 'HTTP API', href: url('docs/reference/http-api/') },
+      { label: 'MCP server', href: url('docs/reference/mcp/') },
+    ]}
+  >
+    <CodeBlock code={commands.frontEnds} lang="shell" title="terminal" label="Shell" wrap />
+  </Split>
+
+  <Split
+    title="Single prompts and JSON batches still work"
+    lead="The original usage is unchanged: one prompt, or a JSON prompt file with shared defaults. imgen reads each Replicate model's input schema to send the size as exact pixels, the closest allowed aspect ratio, or plain width and height. `imgen convert batch.json` turns a batch into a project manifest, or names the job that does not fit."
+    links={[
+      { label: 'Batch mode', href: url('docs/guides/batch-mode/') },
+      { label: 'Schema detection', href: url('docs/guides/schema-detection/') },
+    ]}
+  >
     <img
-      slot="output"
       class="terminal-demo"
       src={batchSvg}
       width="410.4"
       height="404"
       alt="Terminal: imgen --version prints imgen 0.3.1. cat jobs.json shows a prompt file with two jobs, the second without an out field. With a placeholder token exported, imgen --prompt-file jobs.json stops with Failed to parse prompt file jobs.json, caused by missing field out, before any API request. echo $? prints 1."
     />
-  </Hero>
+  </Split>
 
-  <Facts
-    items={[
-      { value: '3', label: 'ways to send the image size, picked from the model schema' },
-      { value: '2', label: 'prompt-file formats: plain array or defaults + jobs' },
-      { value: '5', label: 'retries on HTTP 429, honouring Retry-After' },
-      { value: '4', label: 'prebuilt release targets' },
-    ]}
-  />
-
-  <BuildOutput
-    heading="Made with imgen"
-    caption="Made with imgen and ideogram-ai/ideogram-v3-quality. Generated once and committed, because generation needs a Replicate token; each image's prompt and command are in the showcase."
-    file="examples/gallery/"
+  <Section
+    title="Made with imgen"
+    lead="Generated once with ideogram-ai/ideogram-v3-quality and committed, because generation needs a Replicate token. Each image's prompt and command are in the showcase."
+    links={[{ label: 'Showcase', href: url('showcase/') }]}
   >
     <ul class="strip">
       {
@@ -106,77 +195,44 @@ const latestRelease = config.changelog
         ))
       }
     </ul>
-  </BuildOutput>
-
-  <Features
-    items={[
-      {
-        title: 'Any Replicate image model',
-        body: 'Pass owner/name with --model or per job. imgen resolves the latest version itself; FLUX 1.1 Pro is the default.',
-      },
-      {
-        title: 'Schema detection, not model lists',
-        body: 'The model’s OpenAPI schema decides whether imgen sends exact pixels, the closest allowed aspect ratio, or plain width and height.',
-      },
-      {
-        title: 'Batches that keep going',
-        body: 'A JSON file runs many jobs with shared defaults. Progress shows as [2/5], and a failed job does not stop the rest.',
-      },
-    ]}
-  />
-
-  <section class="how" aria-labelledby="how-heading">
-    <h2 id="how-heading">How it works</h2>
-    <div class="text">
-      <p>
-        Image models on Replicate do not agree on how they take a size. imgen does not keep a
-        list of models: it reads the input schema of the model you name and sends exact pixels,
-        the closest allowed aspect ratio, or plain width and height, whichever the model accepts.
-      </p>
-      <p>
-        Then it creates the prediction, polls until the image is ready and saves it. With
-        <code>--webp</code>, models that can deliver WebP do so directly; for all others imgen
-        converts the download locally.
-      </p>
-    </div>
-    <Diagram name="how-it-works" format="svg" narrow={{ width: 320, height: 600 }} />
-    <div class="links">
-      <Button href={url('docs/guides/schema-detection/')} variant="secondary">Schema detection</Button>
-      <Button href={url('docs/guides/batch-mode/')} variant="secondary">Batch mode</Button>
-      <Button href={url('docs/reference/cli/')} variant="quiet">All options →</Button>
-    </div>
-  </section>
+  </Section>
 
   <Quickstart
-    lead="Three steps from install to a saved image. The documentation covers models, schema detection and batch files."
+    lead="From install to a first plan. Planning needs no token; generating does."
     steps={[
       'Install imgen with the install script, a release archive or Cargo.',
-      'Export your Replicate token as <code>REPLICATE_API_TOKEN</code>.',
-      'Run <code>imgen</code> with a prompt, or with <code>--prompt-file</code> for a batch.',
+      'Create an example project with <code>imgen init</code> and check it with <code>imgen plan</code>.',
+      'Export <code>REPLICATE_API_TOKEN</code> and run <code>imgen apply --backend replicate</code>.',
     ]}
   >
-    <CodeBlock code={quickstart} lang="shell" title="terminal" label="Shell" />
+    <CodeBlock code={commands.firstSteps} lang="shell" title="terminal" label="Shell" />
   </Quickstart>
-
-  {latestRelease && <ReleaseHighlights release={latestRelease} />}
 
   <Faq
     items={[
       {
-        q: 'Is imgen still maintained?',
-        a: 'imgen is feature-complete and no longer actively developed. It works as documented against the Replicate API; issues and pull requests may not be answered.',
+        q: 'Does imgen plan need a token or send anything?',
+        a: 'No. plan, status and validate read files only; plan starts nothing and writes nothing. Only submitting a job needs REPLICATE_API_TOKEN.',
       },
       {
-        q: 'Which platforms are supported?',
-        a: 'The install script and prebuilt release binaries cover macOS and Linux (x86_64 and arm64). There is no Windows build, but "cargo install --git https://github.com/casoon/imgen" builds imgen from source on any platform Rust supports.',
+        q: 'When does imgen talk to a cloud service?',
+        a: 'Only with --backend replicate or backend.allow_cloud: true in the manifest. Without either, the plan marks cloud jobs as blocked. --backend local never enables a cloud backend.',
       },
       {
-        q: 'How does imgen handle Replicate rate limits?',
-        a: 'On HTTP 429 responses, imgen respects the Retry-After header (falling back to 10 seconds) and retries up to 5 times before giving up. Each image generation then polls for up to 120 seconds, checking every 2 seconds.',
+        q: 'Is local generation tested?',
+        a: 'The worker protocol, memory budget and job admission are tested with a fake engine. The MFLUX engine has not been run on hardware yet, so treat --backend local as experimental.',
       },
       {
-        q: 'Is imgen on crates.io?',
-        a: 'No. The crate named "imgen" on crates.io is a different project. Install the binary with the install script or build it from source with Cargo.',
+        q: 'What happens when the cost of a job is unknown?',
+        a: 'It stays unknown in the plan. With --max-cost or backend.max_cost_usd set, a cloud job with unknown cost is blocked before anything is sent.',
+      },
+      {
+        q: 'Do existing JSON prompt files still run?',
+        a: 'Yes, with --prompt-file. A file with a field imgen does not know is refused before any request, with every unknown field named. imgen convert turns a batch into a project manifest.',
+      },
+      {
+        q: 'Which platforms are supported, and is imgen on crates.io?',
+        a: 'Release binaries cover macOS and Linux on x86_64 and arm64. There is no Windows build; cargo install --git builds from source. The crate named imgen on crates.io is a different project.',
       },
     ]}
   />
@@ -191,28 +247,15 @@ const latestRelease = config.changelog
     height: auto;
     margin: 0 auto;
   }
-  .how {
-    max-width: var(--max);
-    margin: 0 auto;
-    padding: 0 24px 96px;
+  .hero-out {
+    text-align: left;
   }
-  .how h2 {
-    margin: 0 0 14px;
-    color: var(--heading);
-    font-size: 30px;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-  }
-  .text {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
-    gap: 0 48px;
-  }
-  .text p {
-    margin: 0 0 16px;
-    font-size: 15.5px;
+  .note {
+    margin: 16px 0 0;
+    font-size: 14.5px;
   }
   .links {
+    margin-top: 16px;
     display: flex;
     flex-wrap: wrap;
     align-items: center;

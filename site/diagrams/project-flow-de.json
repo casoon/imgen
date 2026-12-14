@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "type": "flow",
+  "title": "Wie imgen aus einem Projekt eine Bildserie baut",
+  "description": "Das Manifest imgen.yaml listet Assets und Szenen. imgen plan ordnet jede Szene als create, update, unchanged, missing, blocked oder orphan ein und sendet nichts. imgen apply führt nur die geplanten Jobs aus, legt jeden Kandidaten im Cache ab und trägt das Ergebnis in imgen.lock ein. imgen review vergleicht die Kandidaten, einer wird gewählt oder freigegeben. imgen export schreibt die gewählten Bilder und storyboard.json.",
+  "source": "docs/reference/build.md und docs/reference/cli.md (englisch), Stand 2026-12-14",
+  "width": 1084,
+  "height": 170,
+  "flow": {
+    "nodes": [
+      {
+        "id": "manifest",
+        "label": "imgen.yaml",
+        "sublabel": "Assets, Szenen, Profile",
+        "kind": "start"
+      },
+      {
+        "id": "plan",
+        "label": "plan",
+        "sublabel": "sendet nichts"
+      },
+      {
+        "id": "apply",
+        "label": "apply",
+        "sublabel": "nur geplante Jobs"
+      },
+      {
+        "id": "review",
+        "label": "review",
+        "sublabel": "select, approve, reject"
+      },
+      {
+        "id": "export",
+        "label": "export",
+        "sublabel": "Bilder + storyboard.json"
+      },
+      {
+        "id": "out",
+        "label": "Gewählte Bilder",
+        "kind": "end"
+      }
+    ],
+    "edges": [
+      {
+        "from": "manifest",
+        "to": "plan"
+      },
+      {
+        "from": "plan",
+        "to": "apply"
+      },
+      {
+        "from": "apply",
+        "to": "review"
+      },
+      {
+        "from": "review",
+        "to": "export"
+      },
+      {
+        "from": "export",
+        "to": "out"
+      }
+    ],
+    "mainPath": [
+      "manifest",
+      "plan",
+      "apply",
+      "review",
+      "export",
+      "out"
+    ],
+    "orientation": "landscape"
+  }
+}

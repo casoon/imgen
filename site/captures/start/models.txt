@@ -1,0 +1,3 @@
+fixture/text-only        fixture-rev-1  mock  q4  not installed  [fixture]
+fixture/with-references  fixture-rev-1  mock  -   not installed  [fixture]
+fixture/many-references  fixture-rev-1  mock  -   not installed  [fixture]

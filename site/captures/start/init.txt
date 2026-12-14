@@ -1,0 +1,4 @@
+Created demo/imgen.yaml
+Created demo/imgen.catalog.json
+Added .imgen/ to .gitignore (runtime state and cache; imgen.lock is meant to be committed)
+Next: imgen validate demo, imgen plan --backend replicate demo
