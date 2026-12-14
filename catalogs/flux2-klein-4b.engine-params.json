@@ -1,8 +1,0 @@
-{
-  "black-forest-labs/FLUX.2-klein-4B": {
-    "class": "mflux.models.flux2.variants:Flux2KleinEdit",
-    "model_config": "flux2_klein_4b",
-    "kwargs": {},
-    "path_kwarg": "model_path"
-  }
-}

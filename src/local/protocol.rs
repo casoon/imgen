@@ -70,7 +70,7 @@ pub struct HandshakeInfo {
     pub protocol: u32,
     pub worker_version: String,
     pub pid: u32,
-    /// `mflux` or `fake` (tests).
+    /// `mflux`, `diffusers` or `fake` (tests).
     pub engine: String,
     /// Installed engine package version; `None` when the engine is not installed.
     #[serde(default)]
@@ -89,6 +89,10 @@ pub struct HealthInfo {
     pub jobs_done: u64,
     #[serde(default)]
     pub peak_rss_bytes: Option<u64>,
+    /// Peak GPU memory allocated by the engine (`torch.cuda.max_memory_allocated()`); only
+    /// engines that run on a CUDA device report it.
+    #[serde(default)]
+    pub peak_vram_bytes: Option<u64>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
@@ -96,6 +100,8 @@ pub struct LoadInfo {
     pub load_seconds: f64,
     #[serde(default)]
     pub peak_rss_bytes: Option<u64>,
+    #[serde(default)]
+    pub peak_vram_bytes: Option<u64>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
@@ -106,6 +112,8 @@ pub struct GenerateInfo {
     pub run_seconds: f64,
     #[serde(default)]
     pub peak_rss_bytes: Option<u64>,
+    #[serde(default)]
+    pub peak_vram_bytes: Option<u64>,
 }
 
 #[cfg(test)]
@@ -138,6 +146,27 @@ mod tests {
         assert_eq!(v["prompt"], "a \"fox\"\nin snow");
         assert_eq!(v["seed"], 1);
         assert!(v["steps"].is_null());
+    }
+
+    #[test]
+    fn peak_vram_is_optional_in_every_result() {
+        let old: GenerateInfo = serde_json::from_str(
+            r#"{"output":"o.png","width":1,"height":1,"run_seconds":0.5,"peak_rss_bytes":7}"#,
+        )
+        .unwrap();
+        assert_eq!(old.peak_vram_bytes, None);
+        let new: GenerateInfo = serde_json::from_str(
+            r#"{"output":"o.png","width":1,"height":1,"run_seconds":0.5,"peak_vram_bytes":9}"#,
+        )
+        .unwrap();
+        assert_eq!((new.peak_rss_bytes, new.peak_vram_bytes), (None, Some(9)));
+        let h: HealthInfo = serde_json::from_str(
+            r#"{"model":null,"load_count":0,"jobs_done":0,"peak_vram_bytes":3}"#,
+        )
+        .unwrap();
+        assert_eq!(h.peak_vram_bytes, Some(3));
+        let l: LoadInfo = serde_json::from_str(r#"{"load_seconds":1.0}"#).unwrap();
+        assert_eq!(l.peak_vram_bytes, None);
     }
 
     #[test]

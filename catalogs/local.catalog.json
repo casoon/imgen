@@ -1,0 +1,780 @@
+{
+  "schema_version": 1,
+  "catalog_revision": "2026-12-14-local",
+  "models": [
+    {
+      "id": "black-forest-labs/FLUX.2-klein-4B",
+      "revision": "e7b7dc27f91deacad38e78976d1f2b499d76a294",
+      "backend": "local-worker",
+      "engine": "mflux",
+      "platforms": [
+        "macos-arm64"
+      ],
+      "quantization": "bf16",
+      "capabilities": {
+        "max_references": 4,
+        "features": [
+          "reference_images"
+        ]
+      },
+      "limits": {
+        "min_side": 64,
+        "max_side": 2048,
+        "max_pixels": 4194304
+      },
+      "license": {
+        "spdx": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0",
+        "commercial_use": "allowed"
+      },
+      "source": {
+        "url": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B/resolve/e7b7dc27f91deacad38e78976d1f2b499d76a294"
+      },
+      "files": [
+        {
+          "path": "text_encoder/config.json",
+          "sha256": "214b4c29a0d975e9fddf9994a5673f22cb2c4c5750352f9227c2c3251ebeab40",
+          "size": 1536
+        },
+        {
+          "path": "text_encoder/generation_config.json",
+          "sha256": "4347b1aeed2b2b78bc059920a0b7f5fec71482e1344952b76d7665d638d71f13",
+          "size": 214
+        },
+        {
+          "path": "text_encoder/model-00001-of-00002.safetensors",
+          "sha256": "8c0506e7f4936fa7e26183a4fd8da4e2bdbc5990ba64ae441f965d51228f36ea",
+          "size": 4967215360
+        },
+        {
+          "path": "text_encoder/model-00002-of-00002.safetensors",
+          "sha256": "82f2bd839378541b0557bfabaf37c7d3d637071fdcb73302dedd7cf61162ce07",
+          "size": 3077766632
+        },
+        {
+          "path": "text_encoder/model.safetensors.index.json",
+          "sha256": "06b3d5319b6d76d1a4a2433419180016cfd54ed62d086a5e6567a809f8c82634",
+          "size": 32855
+        },
+        {
+          "path": "tokenizer/added_tokens.json",
+          "sha256": "c0284b582e14987fbd3d5a2cb2bd139084371ed9acbae488829a1c900833c680",
+          "size": 707
+        },
+        {
+          "path": "tokenizer/chat_template.jinja",
+          "sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8",
+          "size": 4168
+        },
+        {
+          "path": "tokenizer/merges.txt",
+          "sha256": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+          "size": 1671853
+        },
+        {
+          "path": "tokenizer/special_tokens_map.json",
+          "sha256": "76862e765266b85aa9459767e33cbaf13970f327a0e88d1c65846c2ddd3a1ecd",
+          "size": 613
+        },
+        {
+          "path": "tokenizer/tokenizer.json",
+          "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+          "size": 11422654
+        },
+        {
+          "path": "tokenizer/tokenizer_config.json",
+          "sha256": "443bfa629eb16387a12edbf92a76f6a6f10b2af3b53d87ba1550adfcf45f7fa0",
+          "size": 5404
+        },
+        {
+          "path": "tokenizer/vocab.json",
+          "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910",
+          "size": 2776833
+        },
+        {
+          "path": "transformer/config.json",
+          "sha256": "09733c74a3da6d17dd0a0472a091a8950c7c6935889c32c16cc800ede05029de",
+          "size": 541
+        },
+        {
+          "path": "transformer/diffusion_pytorch_model.safetensors",
+          "sha256": "9f29f9edcfdae452a653ffb51a534ca4decd389952c225724ff3b94042612a6e",
+          "size": 7751109744
+        },
+        {
+          "path": "vae/config.json",
+          "sha256": "0d6dfb69ae95a5e2ac9836284bbb63d8b38ce67b25ba2dff380752b2a10ab948",
+          "size": 821
+        },
+        {
+          "path": "vae/diffusion_pytorch_model.safetensors",
+          "sha256": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04",
+          "size": 168120878
+        }
+      ]
+    },
+    {
+      "id": "mflux-community/flux2-klein-4b-mflux-q8",
+      "revision": "755dc213d6767d4a4eae9291dd3f6e829454177e",
+      "backend": "local-worker",
+      "engine": "mflux",
+      "platforms": [
+        "macos-arm64"
+      ],
+      "quantization": "q8",
+      "capabilities": {
+        "max_references": 4,
+        "features": [
+          "reference_images"
+        ]
+      },
+      "limits": {
+        "min_side": 64,
+        "max_side": 2048,
+        "max_pixels": 4194304
+      },
+      "license": {
+        "spdx": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0",
+        "commercial_use": "allowed"
+      },
+      "source": {
+        "url": "https://huggingface.co/mflux-community/flux2-klein-4b-mflux-q8/resolve/755dc213d6767d4a4eae9291dd3f6e829454177e"
+      },
+      "files": [
+        {
+          "path": "text_encoder/0.safetensors",
+          "sha256": "c59037293e62b9142e06e602a03b734fdf7f0f6b80141759f875200bab5ff523",
+          "size": 2145931485
+        },
+        {
+          "path": "text_encoder/1.safetensors",
+          "sha256": "ccb1fd9fa0e19db71c44b3fdd9ed16e15dc14de3dcd240a0b162c4a10faba2cc",
+          "size": 2128222096
+        },
+        {
+          "path": "text_encoder/model.safetensors.index.json",
+          "sha256": "3273ab420ba8b5bfd991cc233b8d90afa794ffe856925299c892ee4c9d1614f2",
+          "size": 51332
+        },
+        {
+          "path": "tokenizer/chat_template.jinja",
+          "sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8",
+          "size": 4168
+        },
+        {
+          "path": "tokenizer/tokenizer.json",
+          "sha256": "be75606093db2094d7cd20f3c2f385c212750648bd6ea4fb2bf507a6a4c55506",
+          "size": 11422650
+        },
+        {
+          "path": "tokenizer/tokenizer_config.json",
+          "sha256": "779410a34a98fb2c6c925a1be6f24d632f1723473161b037f6676eb6c04886c6",
+          "size": 376
+        },
+        {
+          "path": "transformer/0.safetensors",
+          "sha256": "442cb6770b834cb47043ef96f929b05b21e84bb1cca6daa806bf416aaa0b04f9",
+          "size": 2142058138
+        },
+        {
+          "path": "transformer/1.safetensors",
+          "sha256": "5cbf48740f8655185b3578a25188d2db72148ea2476385979961d89ee56d0dcc",
+          "size": 1975761716
+        },
+        {
+          "path": "transformer/model.safetensors.index.json",
+          "sha256": "fce32043337212c1fb02f5da46b0dde35cfecdb577d618e46bab6ce70392468f",
+          "size": 26908
+        },
+        {
+          "path": "vae/0.safetensors",
+          "sha256": "fc2ff418c22e76c8ad93c43b4ffdee19d10a90898d3d10ef3c53dda9ad9cb4f2",
+          "size": 166156486
+        },
+        {
+          "path": "vae/model.safetensors.index.json",
+          "sha256": "ae30aec3a3da440b700726376c89d1574cb4182e4ca534809243606df4d3be38",
+          "size": 17547
+        }
+      ]
+    },
+    {
+      "id": "mflux-community/flux2-klein-4b-mflux-q4",
+      "revision": "794cd159538149ad9830848508c31f0ea7088e58",
+      "backend": "local-worker",
+      "engine": "mflux",
+      "platforms": [
+        "macos-arm64"
+      ],
+      "quantization": "q4",
+      "capabilities": {
+        "max_references": 4,
+        "features": [
+          "reference_images"
+        ]
+      },
+      "limits": {
+        "min_side": 64,
+        "max_side": 2048,
+        "max_pixels": 4194304
+      },
+      "license": {
+        "spdx": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0",
+        "commercial_use": "allowed"
+      },
+      "source": {
+        "url": "https://huggingface.co/mflux-community/flux2-klein-4b-mflux-q4/resolve/794cd159538149ad9830848508c31f0ea7088e58"
+      },
+      "files": [
+        {
+          "path": "text_encoder/0.safetensors",
+          "sha256": "e59ed2b6825cb8ae3d0ba1e8a43575a565d465ce4518b7d79d28020b19b639cd",
+          "size": 2135435237
+        },
+        {
+          "path": "text_encoder/1.safetensors",
+          "sha256": "edbdea3187bc4a0ad0e1ecb7152da8e6b344669413d9e45be5e7a2244f398ee3",
+          "size": 127582075
+        },
+        {
+          "path": "text_encoder/model.safetensors.index.json",
+          "sha256": "7dc8598806b8bbdb0b87b9dc445ac7cf49d7acc42ae333bd0bc0252e46081ed9",
+          "size": 51332
+        },
+        {
+          "path": "tokenizer/chat_template.jinja",
+          "sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8",
+          "size": 4168
+        },
+        {
+          "path": "tokenizer/tokenizer.json",
+          "sha256": "be75606093db2094d7cd20f3c2f385c212750648bd6ea4fb2bf507a6a4c55506",
+          "size": 11422650
+        },
+        {
+          "path": "tokenizer/tokenizer_config.json",
+          "sha256": "779410a34a98fb2c6c925a1be6f24d632f1723473161b037f6676eb6c04886c6",
+          "size": 376
+        },
+        {
+          "path": "transformer/0.safetensors",
+          "sha256": "36796395e3946496f3e118f26fe22594b1d7d871342a59dd7824349d91c08266",
+          "size": 2145323769
+        },
+        {
+          "path": "transformer/1.safetensors",
+          "sha256": "9730ae148ca4f5ffc62860748b849a70987f0b7301588248bd98a2af9bc15070",
+          "size": 34727728
+        },
+        {
+          "path": "transformer/model.safetensors.index.json",
+          "sha256": "dbdecbf3a957b37d15bd943b956dbb25aa648a01df363e7dd5ebbe5ce941358d",
+          "size": 26908
+        },
+        {
+          "path": "vae/0.safetensors",
+          "sha256": "688ae0c3d2e93573ce8a6d3561d793cf6de5a4207b2e128cad6cd0d71e43b10f",
+          "size": 165107888
+        },
+        {
+          "path": "vae/model.safetensors.index.json",
+          "sha256": "e13e551dabf8c088c8b3c6f52fca3f9e64ead5c42dd592586c7a1f868607afa4",
+          "size": 17547
+        }
+      ]
+    },
+    {
+      "id": "mflux-community/z-image-turbo-mflux-q8",
+      "revision": "4ccff28917346aa9daae49cd3c477cf5260a242c",
+      "backend": "local-worker",
+      "engine": "mflux",
+      "platforms": [
+        "macos-arm64"
+      ],
+      "quantization": "q8",
+      "capabilities": {
+        "max_references": 0
+      },
+      "limits": {
+        "min_side": 256,
+        "max_side": 2048,
+        "max_pixels": 4194304
+      },
+      "license": {
+        "spdx": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0",
+        "commercial_use": "allowed"
+      },
+      "source": {
+        "url": "https://huggingface.co/mflux-community/z-image-turbo-mflux-q8/resolve/4ccff28917346aa9daae49cd3c477cf5260a242c"
+      },
+      "files": [
+        {
+          "path": "text_encoder/0.safetensors",
+          "sha256": "f8a4d2ca25f65c788d8f408827b36fa50be1f27481d928abe63ce46fb75c18e9",
+          "size": 2145936704
+        },
+        {
+          "path": "text_encoder/1.safetensors",
+          "sha256": "47584d51c56dcb47a4e53a9a1c19f9497a36310b89c165e735553f8f12e26a23",
+          "size": 2128216857
+        },
+        {
+          "path": "text_encoder/model.safetensors.index.json",
+          "sha256": "aea4dce8e2b5ac2064193060c64a23620363bb91cc2cae11dc90e6d48b31d5f5",
+          "size": 51332
+        },
+        {
+          "path": "tokenizer/chat_template.jinja",
+          "sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8",
+          "size": 4168
+        },
+        {
+          "path": "tokenizer/tokenizer.json",
+          "sha256": "be75606093db2094d7cd20f3c2f385c212750648bd6ea4fb2bf507a6a4c55506",
+          "size": 11422650
+        },
+        {
+          "path": "tokenizer/tokenizer_config.json",
+          "sha256": "1cc816812993bff176eb4f7495433b736f06fba9b6e7b05cac7b4a1780650c95",
+          "size": 692
+        },
+        {
+          "path": "transformer/0.safetensors",
+          "sha256": "20de1fe69bf32c5c3a92ce75d1b2680cdd4eabf6318effe3f88ff3f70931601c",
+          "size": 2134613189
+        },
+        {
+          "path": "transformer/1.safetensors",
+          "sha256": "1b9c6aedbafb58bada03052b588b05df9516f5cd4df2beb036cf82abf1879694",
+          "size": 2146080675
+        },
+        {
+          "path": "transformer/2.safetensors",
+          "sha256": "2b3f75e9c759aa7063c2247612816b384e41596d12bc862f52b62764978a05d1",
+          "size": 2130413997
+        },
+        {
+          "path": "transformer/3.safetensors",
+          "sha256": "aa0645b369ae1340c59bd480a0f9cf179a3f47a4eb972b08469f0d590311e818",
+          "size": 129578808
+        },
+        {
+          "path": "transformer/model.safetensors.index.json",
+          "sha256": "699e70b80e8725dcf320086dd7be898729dc922e07c80ad34e3a251423f74565",
+          "size": 61606
+        },
+        {
+          "path": "vae/0.safetensors",
+          "sha256": "31a58bd9cb5a17c77de300c9808ff15d1a201facac7277f3c38119b06d2004c9",
+          "size": 165702761
+        },
+        {
+          "path": "vae/model.safetensors.index.json",
+          "sha256": "07c3f8a0b863c642f629f36bf8fd75bab57ebc03b82a63b8c0b625e2d5042870",
+          "size": 17378
+        }
+      ]
+    },
+    {
+      "id": "mflux-community/qwen-image-edit-2511-mflux-q4",
+      "revision": "3c74aab7dd79e6a8148c329cbca78c00c049ec3b",
+      "backend": "local-worker",
+      "engine": "mflux",
+      "platforms": [
+        "macos-arm64"
+      ],
+      "quantization": "q4",
+      "capabilities": {
+        "max_references": 3,
+        "features": [
+          "reference_images"
+        ]
+      },
+      "limits": {
+        "min_side": 256,
+        "max_side": 1536,
+        "max_pixels": 2359296
+      },
+      "license": {
+        "spdx": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0",
+        "commercial_use": "allowed"
+      },
+      "source": {
+        "url": "https://huggingface.co/mflux-community/qwen-image-edit-2511-mflux-q4/resolve/3c74aab7dd79e6a8148c329cbca78c00c049ec3b"
+      },
+      "files": [
+        {
+          "path": "manifest.json",
+          "sha256": "017087fbd72f7eff1e0d68d26301d4b189f8dc4d4b918afc87b94bbcb1ffddcf",
+          "size": 78
+        },
+        {
+          "path": "text_encoder/0.safetensors",
+          "sha256": "5e6d2fdc14422d05b1f39f593c4cee3b7abf63e92430126751a040bc69803c69",
+          "size": 2080974747
+        },
+        {
+          "path": "text_encoder/1.safetensors",
+          "sha256": "9cf5397fde9b5cb45319e013a0d174671362adb52f55f6b7b7c605f317c18e40",
+          "size": 2136050811
+        },
+        {
+          "path": "text_encoder/2.safetensors",
+          "sha256": "bde0893f65c180ac292978c843b00caec618e047d412bb1bc4fde19adff1cce1",
+          "size": 2059005283
+        },
+        {
+          "path": "text_encoder/3.safetensors",
+          "sha256": "2056e1d07792f2111d532d3dd78a37a413fc35470b1987952ab70f1b2d4497b6",
+          "size": 2136050873
+        },
+        {
+          "path": "text_encoder/4.safetensors",
+          "sha256": "881491784912be6a2f6cef72d4a418f757191a7a836971b5ca700b62fd13316c",
+          "size": 2059005365
+        },
+        {
+          "path": "text_encoder/5.safetensors",
+          "sha256": "dd2df1035e8c5d567d120ec8c3bbc5f7a04486341782af15639d70b92a238a84",
+          "size": 2136050879
+        },
+        {
+          "path": "text_encoder/6.safetensors",
+          "sha256": "80a80a6ce3fe2b1f8e530a62fadbf0f6bad7b0b47aa32121d7bb4a497239cf59",
+          "size": 2141371242
+        },
+        {
+          "path": "text_encoder/7.safetensors",
+          "sha256": "62e58a15b2857db8c8afde378f8a1bd67b50f543bc6e6447f19d83c84f6e0af8",
+          "size": 745924546
+        },
+        {
+          "path": "text_encoder/model.safetensors.index.json",
+          "sha256": "e6b82f7b9fadd4fef9c96f609ca2a6ec44194a15ccb3112744d6f56bc29ad1c5",
+          "size": 49676
+        },
+        {
+          "path": "tokenizer/tokenizer.json",
+          "sha256": "444a80c37c7f34f485c050cf374595a0cb7d88735459cf0505fd204453c33178",
+          "size": 11417006
+        },
+        {
+          "path": "tokenizer/tokenizer_config.json",
+          "sha256": "ebf4e7d1ac441e3d84a44228a1a7392977b375a34c8fbc8b87c68e6a832e98ba",
+          "size": 269
+        },
+        {
+          "path": "transformer/0.safetensors",
+          "sha256": "dd36ec71c41535f1d833bfa81ff3671b44f4a09e984089dcf357267b525ed153",
+          "size": 2133769837
+        },
+        {
+          "path": "transformer/1.safetensors",
+          "sha256": "e8d5cbe5989b6ed5f5fc2459d975837e3442db4e1ec97f1a48e07f6fcc51c5cd",
+          "size": 2142940122
+        },
+        {
+          "path": "transformer/2.safetensors",
+          "sha256": "aa8a2a964fe2d4a8f2ae0940f3cbb93f1257c8452aa13dcfffc60c24745bf765",
+          "size": 2103978086
+        },
+        {
+          "path": "transformer/3.safetensors",
+          "sha256": "810ef726d9e41040349d1669cd51ac60d43415edce1a3ff522eec1c43b029a71",
+          "size": 2121682323
+        },
+        {
+          "path": "transformer/4.safetensors",
+          "sha256": "cb890ae40e2033eaf869cd8f77a2d76c595f465cad89572faab788d5fa7aa7ec",
+          "size": 2142940082
+        },
+        {
+          "path": "transformer/5.safetensors",
+          "sha256": "e511db8f4744b6f4649415dafe4e22b0ad2f8c622cdb4c208a5851b8aba9715c",
+          "size": 2103978128
+        },
+        {
+          "path": "transformer/6.safetensors",
+          "sha256": "ed929f5a3584a28da733c0a7496996cfbfe2554b39471d8855b83b1e045c0645",
+          "size": 449954284
+        },
+        {
+          "path": "transformer/model.safetensors.index.json",
+          "sha256": "83ea0fe905d68ae12d044076e0c977151e0817fac14ceeeaa9950ea4dce37125",
+          "size": 241738
+        },
+        {
+          "path": "vae/0.safetensors",
+          "sha256": "3e808ad0f16eb143c2676eb93d229e15c82d0a7497aa523d000ff75b5a67dad9",
+          "size": 253586133
+        },
+        {
+          "path": "vae/model.safetensors.index.json",
+          "sha256": "28b51dbd6d29381adc8dbdd2f7eda96190900a8f065254c052500e132bae32ff",
+          "size": 13512
+        }
+      ]
+    },
+    {
+      "id": "black-forest-labs/FLUX.2-klein-4B-diffusers",
+      "revision": "e7b7dc27f91deacad38e78976d1f2b499d76a294",
+      "backend": "local-worker",
+      "engine": "diffusers",
+      "platforms": [
+        "windows-x86_64",
+        "linux-x86_64"
+      ],
+      "quantization": "bf16",
+      "capabilities": {
+        "max_references": 4,
+        "features": [
+          "reference_images"
+        ]
+      },
+      "limits": {
+        "min_side": 64,
+        "max_side": 2048,
+        "max_pixels": 4194304
+      },
+      "license": {
+        "spdx": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0",
+        "commercial_use": "allowed"
+      },
+      "source": {
+        "url": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B/resolve/e7b7dc27f91deacad38e78976d1f2b499d76a294"
+      },
+      "files": [
+        {
+          "path": "model_index.json",
+          "sha256": "51a76cb1cf3ed37423a1128c79c22faee8e6fbe7f5aaeb737f0a258930dbaac0",
+          "size": 446
+        },
+        {
+          "path": "scheduler/scheduler_config.json",
+          "sha256": "067afb012cef64553a763447d1efd93daeffcc0123ca7e25b09f8de20b90762e",
+          "size": 486
+        },
+        {
+          "path": "text_encoder/config.json",
+          "sha256": "214b4c29a0d975e9fddf9994a5673f22cb2c4c5750352f9227c2c3251ebeab40",
+          "size": 1536
+        },
+        {
+          "path": "text_encoder/generation_config.json",
+          "sha256": "4347b1aeed2b2b78bc059920a0b7f5fec71482e1344952b76d7665d638d71f13",
+          "size": 214
+        },
+        {
+          "path": "text_encoder/model-00001-of-00002.safetensors",
+          "sha256": "8c0506e7f4936fa7e26183a4fd8da4e2bdbc5990ba64ae441f965d51228f36ea",
+          "size": 4967215360
+        },
+        {
+          "path": "text_encoder/model-00002-of-00002.safetensors",
+          "sha256": "82f2bd839378541b0557bfabaf37c7d3d637071fdcb73302dedd7cf61162ce07",
+          "size": 3077766632
+        },
+        {
+          "path": "text_encoder/model.safetensors.index.json",
+          "sha256": "06b3d5319b6d76d1a4a2433419180016cfd54ed62d086a5e6567a809f8c82634",
+          "size": 32855
+        },
+        {
+          "path": "tokenizer/added_tokens.json",
+          "sha256": "c0284b582e14987fbd3d5a2cb2bd139084371ed9acbae488829a1c900833c680",
+          "size": 707
+        },
+        {
+          "path": "tokenizer/chat_template.jinja",
+          "sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8",
+          "size": 4168
+        },
+        {
+          "path": "tokenizer/merges.txt",
+          "sha256": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+          "size": 1671853
+        },
+        {
+          "path": "tokenizer/special_tokens_map.json",
+          "sha256": "76862e765266b85aa9459767e33cbaf13970f327a0e88d1c65846c2ddd3a1ecd",
+          "size": 613
+        },
+        {
+          "path": "tokenizer/tokenizer.json",
+          "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+          "size": 11422654
+        },
+        {
+          "path": "tokenizer/tokenizer_config.json",
+          "sha256": "443bfa629eb16387a12edbf92a76f6a6f10b2af3b53d87ba1550adfcf45f7fa0",
+          "size": 5404
+        },
+        {
+          "path": "tokenizer/vocab.json",
+          "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910",
+          "size": 2776833
+        },
+        {
+          "path": "transformer/config.json",
+          "sha256": "09733c74a3da6d17dd0a0472a091a8950c7c6935889c32c16cc800ede05029de",
+          "size": 541
+        },
+        {
+          "path": "transformer/diffusion_pytorch_model.safetensors",
+          "sha256": "9f29f9edcfdae452a653ffb51a534ca4decd389952c225724ff3b94042612a6e",
+          "size": 7751109744
+        },
+        {
+          "path": "vae/config.json",
+          "sha256": "0d6dfb69ae95a5e2ac9836284bbb63d8b38ce67b25ba2dff380752b2a10ab948",
+          "size": 821
+        },
+        {
+          "path": "vae/diffusion_pytorch_model.safetensors",
+          "sha256": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04",
+          "size": 168120878
+        }
+      ],
+      "memory": {
+        "peak_bytes": 13000000000,
+        "kind": "vram",
+        "source": "vendor",
+        "note": "Black Forest Labs model card: fits in ~13GB VRAM (RTX 3090/4070 and above); not measured by imgen"
+      }
+    },
+    {
+      "id": "Tongyi-MAI/Z-Image-Turbo",
+      "revision": "f332072aa78be7aecdf3ee76d5c247082da564a6",
+      "backend": "local-worker",
+      "engine": "diffusers",
+      "platforms": [
+        "windows-x86_64",
+        "linux-x86_64"
+      ],
+      "capabilities": {
+        "max_references": 0
+      },
+      "limits": {
+        "min_side": 256,
+        "max_side": 2048,
+        "max_pixels": 4194304
+      },
+      "license": {
+        "spdx": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0",
+        "commercial_use": "allowed"
+      },
+      "source": {
+        "url": "https://huggingface.co/Tongyi-MAI/Z-Image-Turbo/resolve/f332072aa78be7aecdf3ee76d5c247082da564a6"
+      },
+      "files": [
+        {
+          "path": "model_index.json",
+          "sha256": "18a90e1bc117a29a8b7961bb200c86ff0b9704609e87c7171511dc724fcdc9d3",
+          "size": 467
+        },
+        {
+          "path": "scheduler/scheduler_config.json",
+          "sha256": "3b979ab0956e4f5e8d02ec409ac6a4ece1555191d15bd10788fdc85fea5d13fc",
+          "size": 173
+        },
+        {
+          "path": "text_encoder/config.json",
+          "sha256": "8ba006f74fecfaaeb392872a60f4a480e7ec9860153d2e1b769ec81f9a147f8a",
+          "size": 726
+        },
+        {
+          "path": "text_encoder/generation_config.json",
+          "sha256": "2325da0f15bb848e018c5ae071b7943332e9f871d6b60e2ed22ca97d4cb993d2",
+          "size": 239
+        },
+        {
+          "path": "text_encoder/model-00001-of-00003.safetensors",
+          "sha256": "328a91d3122359d5547f9d79521205bc0a46e1f79a792dfe650e99fc2d651223",
+          "size": 3957900840
+        },
+        {
+          "path": "text_encoder/model-00002-of-00003.safetensors",
+          "sha256": "6cd087b316306a68c562436b5492edbcf6e16c6dba3a1308279caa5a58e21ca5",
+          "size": 3987450520
+        },
+        {
+          "path": "text_encoder/model-00003-of-00003.safetensors",
+          "sha256": "7ca841ee75b9c61267c0c6148fd8d096d3d21b6d3e161256a9b878154f91fc52",
+          "size": 99630640
+        },
+        {
+          "path": "text_encoder/model.safetensors.index.json",
+          "sha256": "6dc0981b8829fead746441f68f38f24c5ca4a3a66351f652c26c6df0efc43ab2",
+          "size": 32819
+        },
+        {
+          "path": "tokenizer/merges.txt",
+          "sha256": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+          "size": 1671853
+        },
+        {
+          "path": "tokenizer/tokenizer.json",
+          "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+          "size": 11422654
+        },
+        {
+          "path": "tokenizer/tokenizer_config.json",
+          "sha256": "d5d09f07b48c3086c508b30d1c9114bd1189145b74e982a265350c923acd8101",
+          "size": 9732
+        },
+        {
+          "path": "tokenizer/vocab.json",
+          "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910",
+          "size": 2776833
+        },
+        {
+          "path": "transformer/config.json",
+          "sha256": "06d49d1ae533f825c4704cc616fc8bc7826e9d449dde292cc7a95163c69af24a",
+          "size": 473
+        },
+        {
+          "path": "transformer/diffusion_pytorch_model-00001-of-00003.safetensors",
+          "sha256": "95facd593e2549e8252acb571c653d57f7ddb7f1060d4e81712f152555a88804",
+          "size": 9973693184
+        },
+        {
+          "path": "transformer/diffusion_pytorch_model-00002-of-00003.safetensors",
+          "sha256": "a4bbe43ee184a1fb5af4b412d27555f532893bdc3165b1149e304ed82b5d7015",
+          "size": 9973714824
+        },
+        {
+          "path": "transformer/diffusion_pytorch_model-00003-of-00003.safetensors",
+          "sha256": "aba4e37a590e63210878160a718d916d80398f4e1f78ab6c9b2b2a00d92769fa",
+          "size": 4672282880
+        },
+        {
+          "path": "transformer/diffusion_pytorch_model.safetensors.index.json",
+          "sha256": "182a119d8018bfc61c9a62685a384af3b7d4a2f8aabbe766e07c9e1eda5b97ab",
+          "size": 48969
+        },
+        {
+          "path": "vae/config.json",
+          "sha256": "e80af1e64a71883a9d10c3159d2e493e5934508da57852f6a180ae6ae63b14bd",
+          "size": 805
+        },
+        {
+          "path": "vae/diffusion_pytorch_model.safetensors",
+          "sha256": "f5b59a26851551b67ae1fe58d32e76486e1e812def4696a4bea97f16604d40a3",
+          "size": 167666902
+        }
+      ],
+      "memory": {
+        "peak_bytes": 16000000000,
+        "kind": "vram",
+        "source": "vendor",
+        "note": "Z-Image-Turbo model card: fits comfortably within 16G VRAM consumer devices; not measured by imgen"
+      }
+    }
+  ]
+}

@@ -9,6 +9,8 @@
 use std::fmt;
 use std::process::Command;
 
+use serde::{Deserialize, Serialize};
+
 use crate::models::catalog::{CatalogError, ModelEntry};
 
 pub const GIB: u64 = 1024 * 1024 * 1024;
@@ -21,7 +23,8 @@ pub const VRAM_USABLE_PERCENT: u64 = 90;
 /// Sides of an adjusted image are rounded down to a multiple of this.
 const SIDE_STEP: u32 = 16;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum MemoryKind {
     /// Apple Silicon: CPU and GPU share one pool.
     Unified,
@@ -29,13 +32,60 @@ pub enum MemoryKind {
     Vram,
 }
 
-/// The two entry classes the project must support explicitly.
+/// Named memory sizes. Any other size: [`MemoryBudget::from_gib`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BudgetProfile {
     /// 16 GB unified memory (Apple Silicon entry class).
     Unified16,
+    Unified24,
+    Unified32,
+    Unified48,
     /// 8 GB VRAM (NVIDIA entry class).
     Vram8,
+    Vram12,
+    Vram16,
+    Vram24,
+}
+
+impl BudgetProfile {
+    /// The names `--memory-profile` accepts.
+    pub const NAMES: [&'static str; 8] = [
+        "unified16",
+        "unified24",
+        "unified32",
+        "unified48",
+        "vram8",
+        "vram12",
+        "vram16",
+        "vram24",
+    ];
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        Some(match name {
+            "unified16" => Self::Unified16,
+            "unified24" => Self::Unified24,
+            "unified32" => Self::Unified32,
+            "unified48" => Self::Unified48,
+            "vram8" => Self::Vram8,
+            "vram12" => Self::Vram12,
+            "vram16" => Self::Vram16,
+            "vram24" => Self::Vram24,
+            _ => return None,
+        })
+    }
+
+    fn size(self) -> (u64, MemoryKind) {
+        match self {
+            Self::Unified16 => (16, MemoryKind::Unified),
+            Self::Unified24 => (24, MemoryKind::Unified),
+            Self::Unified32 => (32, MemoryKind::Unified),
+            Self::Unified48 => (48, MemoryKind::Unified),
+            Self::Vram8 => (8, MemoryKind::Vram),
+            Self::Vram12 => (12, MemoryKind::Vram),
+            Self::Vram16 => (16, MemoryKind::Vram),
+            Self::Vram24 => (24, MemoryKind::Vram),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -77,33 +127,61 @@ impl MemoryBudget {
     }
 
     pub fn profile(p: BudgetProfile) -> Self {
-        match p {
-            BudgetProfile::Unified16 => Self::new(16 * GIB, MemoryKind::Unified),
-            BudgetProfile::Vram8 => Self::new(8 * GIB, MemoryKind::Vram),
-        }
+        let (g, kind) = p.size();
+        Self::from_gib(g, kind)
     }
 
-    /// Detect the unified memory of this Mac with `sysctl -n hw.memsize` (fixed program, no
-    /// shell). Other systems: pass a [`BudgetProfile`] or an explicit budget instead.
-    pub fn detect() -> Result<Self, BudgetError> {
-        if !cfg!(target_os = "macos") {
-            return Err(BudgetError::Unsupported(
-                "automatic detection exists for macOS only; choose a budget profile".into(),
-            ));
-        }
-        let out = Command::new("/usr/sbin/sysctl")
-            .args(["-n", "hw.memsize"])
-            .output()
-            .map_err(|e| BudgetError::Detect(e.kind().to_string()))?;
-        if !out.status.success() {
-            return Err(BudgetError::Detect(format!(
-                "sysctl exited with {}",
-                out.status
-            )));
-        }
-        let total = parse_memsize(&String::from_utf8_lossy(&out.stdout))?;
-        Ok(Self::new(total, MemoryKind::Unified))
+    /// A budget of `gib` GiB of the given kind (`--memory-gib`).
+    pub fn from_gib(gib: u64, kind: MemoryKind) -> Self {
+        Self::new(gib * GIB, kind)
     }
+
+    /// Detect the memory of this machine: unified memory on macOS (`sysctl -n hw.memsize`),
+    /// the VRAM of the largest NVIDIA GPU on Windows and Linux (`nvidia-smi`). Fixed programs,
+    /// no shell. Elsewhere: pass a [`BudgetProfile`] or `--memory-gib` instead.
+    pub fn detect() -> Result<Self, BudgetError> {
+        Self::detect_with(std::env::consts::OS, &run_program)
+    }
+
+    /// [`detect`](Self::detect) for another `os` and with an injectable program runner
+    /// (`program`, `args` -> stdout), so nothing depends on the real hardware.
+    pub fn detect_with(os: &str, run: &RunProgram) -> Result<Self, BudgetError> {
+        match os {
+            "macos" => {
+                let out =
+                    run("/usr/sbin/sysctl", &["-n", "hw.memsize"]).map_err(BudgetError::Detect)?;
+                Ok(Self::new(parse_memsize(&out)?, MemoryKind::Unified))
+            }
+            "windows" | "linux" => {
+                let out = run("nvidia-smi", &NVIDIA_SMI_ARGS).map_err(|e| {
+                    BudgetError::Detect(format!(
+                        "nvidia-smi is not available ({e}); without an NVIDIA GPU or driver \
+                         the memory cannot be detected"
+                    ))
+                })?;
+                Ok(Self::new(parse_nvidia_smi(&out)?, MemoryKind::Vram))
+            }
+            other => Err(BudgetError::Unsupported(format!(
+                "automatic detection exists for macOS, Windows and Linux (NVIDIA), not {other}"
+            ))),
+        }
+    }
+}
+
+/// Runs a fixed program with arguments and returns its stdout.
+pub type RunProgram<'a> = dyn Fn(&str, &[&str]) -> Result<String, String> + 'a;
+
+const NVIDIA_SMI_ARGS: [&str; 2] = ["--query-gpu=memory.total", "--format=csv,noheader,nounits"];
+
+fn run_program(program: &str, args: &[&str]) -> Result<String, String> {
+    let out = Command::new(program)
+        .args(args)
+        .output()
+        .map_err(|e| format!("{program}: {}", e.kind()))?;
+    if !out.status.success() {
+        return Err(format!("{program} exited with {}", out.status));
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
 /// Parse the output of `sysctl -n hw.memsize` (bytes, one number).
@@ -115,6 +193,26 @@ pub fn parse_memsize(text: &str) -> Result<u64, BudgetError> {
             text.trim()
         ))),
     }
+}
+
+/// Parse `nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits`: one line per GPU,
+/// MiB. The largest GPU counts, since a job runs on one device.
+pub fn parse_nvidia_smi(text: &str) -> Result<u64, BudgetError> {
+    let mut best = 0u64;
+    for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        match line.parse::<u64>() {
+            Ok(mib) => best = best.max(mib),
+            Err(_) => {
+                return Err(BudgetError::Detect(format!(
+                    "unexpected nvidia-smi output {line:?}"
+                )))
+            }
+        }
+    }
+    if best == 0 {
+        return Err(BudgetError::Detect("nvidia-smi reported no GPU".into()));
+    }
+    Ok(best * 1024 * 1024)
 }
 
 /// How much memory a job is assumed to need beyond the model weights.
@@ -141,6 +239,18 @@ pub fn weights_bytes(entry: &ModelEntry) -> u64 {
     entry.files.iter().map(|f| f.size).sum()
 }
 
+/// Memory a job needs independent of the image size: the catalog's measured or vendor figure
+/// when it has one, else weights plus fixed overhead.
+pub fn base_bytes(entry: &ModelEntry, p: &EstimateParams) -> u64 {
+    match &entry.memory {
+        Some(m) => m.peak_bytes,
+        None => weights_bytes(entry) + p.fixed_bytes,
+    }
+}
+
+/// With `entry.memory` the peak is the whole need (it does not grow with the size); otherwise
+/// weights plus overhead plus working memory per pixel. The memory `kind` is not compared with
+/// the budget: `platforms` already keeps entries off hosts they do not run on.
 pub fn estimate_bytes(
     entry: &ModelEntry,
     width: u32,
@@ -148,8 +258,11 @@ pub fn estimate_bytes(
     references: usize,
     p: &EstimateParams,
 ) -> u64 {
+    if entry.memory.is_some() {
+        return base_bytes(entry, p);
+    }
     let px = u64::from(width) * u64::from(height) * (1 + references as u64);
-    weights_bytes(entry) + p.fixed_bytes + px * p.bytes_per_pixel
+    base_bytes(entry, p) + px * p.bytes_per_pixel
 }
 
 /// What to do with a job that does not fit.
@@ -260,7 +373,7 @@ pub fn admit(
         });
     }
 
-    let base = weights_bytes(entry) + params.fixed_bytes;
+    let base = base_bytes(entry, params);
     if base >= usable {
         return Err(AdmissionError::ModelTooLarge {
             model: entry.id.clone(),
@@ -466,5 +579,128 @@ mod tests {
         assert_eq!(two - none, 2 * 768 * 768 * p.bytes_per_pixel);
         assert!(admit(&e, 768, 768, 2, &b, &p, AdjustPolicy::Reject).is_ok());
         assert!(admit(&e, 1024, 1024, 2, &b, &p, AdjustPolicy::Reject).is_err());
+    }
+
+    #[test]
+    fn named_profiles_and_generic_sizes_agree() {
+        for name in BudgetProfile::NAMES {
+            let p = BudgetProfile::from_name(name).unwrap();
+            let (g, kind) = p.size();
+            assert_eq!(
+                MemoryBudget::profile(p),
+                MemoryBudget::from_gib(g, kind),
+                "{name}"
+            );
+            assert!(name.ends_with(&g.to_string()));
+            assert_eq!(name.starts_with("vram"), kind == MemoryKind::Vram);
+        }
+        let u48 = MemoryBudget::profile(BudgetProfile::Unified48);
+        assert_eq!(u48.usable_bytes, 36 * GIB);
+        assert_eq!(
+            MemoryBudget::from_gib(96, MemoryKind::Unified).usable_bytes,
+            72 * GIB
+        );
+        assert!(BudgetProfile::from_name("unified17").is_none());
+    }
+
+    #[test]
+    fn nvidia_smi_output_is_parsed_with_several_gpus() {
+        assert_eq!(parse_nvidia_smi("8192\n").unwrap(), 8 * 1024 * 1024 * 1024);
+        // The largest GPU counts, whatever the order.
+        assert_eq!(parse_nvidia_smi("8192\n24576\n12288\n").unwrap(), 24 * GIB);
+        assert_eq!(parse_nvidia_smi("  8192 \r\n\r\n").unwrap(), 8 * GIB);
+        assert!(parse_nvidia_smi("").is_err());
+        assert!(parse_nvidia_smi("0\n").is_err());
+        assert!(parse_nvidia_smi("8192 MiB\n").is_err());
+        assert!(parse_nvidia_smi("No devices were found").is_err());
+    }
+
+    #[test]
+    fn detection_is_injectable_and_does_not_need_the_real_hardware() {
+        use std::cell::RefCell;
+        let calls = RefCell::new(Vec::new());
+        let fake = |out: &'static str| {
+            let calls = &calls;
+            move |prog: &str, args: &[&str]| -> Result<String, String> {
+                calls
+                    .borrow_mut()
+                    .push(format!("{prog} {}", args.join(" ")));
+                Ok(out.to_string())
+            }
+        };
+        let b = MemoryBudget::detect_with("macos", &fake("34359738368\n")).unwrap();
+        assert_eq!((b.total_bytes, b.kind), (32 * GIB, MemoryKind::Unified));
+        for os in ["windows", "linux"] {
+            let b = MemoryBudget::detect_with(os, &fake("8188\n24564\n")).unwrap();
+            assert_eq!(
+                (b.total_bytes, b.kind),
+                (24564 * 1024 * 1024, MemoryKind::Vram)
+            );
+        }
+        let c = calls.borrow();
+        assert_eq!(c[0], "/usr/sbin/sysctl -n hw.memsize");
+        assert_eq!(
+            c[1],
+            "nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits"
+        );
+
+        // No nvidia-smi: a clear error, no panic, no silent default.
+        let missing =
+            |_: &str, _: &[&str]| -> Result<String, String> { Err("nvidia-smi: NotFound".into()) };
+        let e = MemoryBudget::detect_with("windows", &missing).unwrap_err();
+        assert!(matches!(e, BudgetError::Detect(_)));
+        assert!(e.to_string().contains("nvidia-smi is not available"), "{e}");
+        // A system without a detection route.
+        let e = MemoryBudget::detect_with("freebsd", &missing).unwrap_err();
+        assert!(matches!(e, BudgetError::Unsupported(_)));
+    }
+
+    #[test]
+    fn a_catalog_memory_peak_replaces_weights_plus_overhead() {
+        use crate::models::catalog::{MemoryRequirement, MemorySource};
+        let mut e = entry(20, 512); // 20 GiB of files: never fits 16 GB unified by size
+        let p = EstimateParams::default();
+        assert!(admit_with(
+            &e,
+            1024,
+            1024,
+            BudgetProfile::Unified16,
+            AdjustPolicy::Reject
+        )
+        .is_err());
+        e.memory = Some(MemoryRequirement {
+            peak_bytes: 5 * GIB,
+            kind: MemoryKind::Unified,
+            source: MemorySource::Measured,
+            note: None,
+        });
+        assert_eq!(
+            estimate_bytes(&e, 1024, 1024, 2, &p),
+            5 * GIB,
+            "size independent"
+        );
+        let a = admit_with(
+            &e,
+            2048,
+            2048,
+            BudgetProfile::Unified16,
+            AdjustPolicy::Reject,
+        )
+        .unwrap();
+        assert_eq!(a.needed_bytes, 5 * GIB);
+        // A peak above the budget cannot be rescued by resizing.
+        e.memory.as_mut().unwrap().peak_bytes = 13 * GIB;
+        let err = admit_with(
+            &e,
+            512,
+            512,
+            BudgetProfile::Unified16,
+            AdjustPolicy::AllowDownscale,
+        )
+        .unwrap_err();
+        assert!(
+            matches!(err, AdmissionError::ModelTooLarge { .. }),
+            "{err:?}"
+        );
     }
 }

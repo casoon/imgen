@@ -1,0 +1,18 @@
+{
+  "black-forest-labs/FLUX.2-klein-4B-diffusers": {
+    "pipeline": "diffusers:Flux2KleinPipeline",
+    "torch_dtype": "bfloat16",
+    "offload": "model",
+    "quantization": null,
+    "kwargs": {},
+    "path_kwarg": "pretrained_model_name_or_path"
+  },
+  "Tongyi-MAI/Z-Image-Turbo": {
+    "pipeline": "diffusers:ZImagePipeline",
+    "torch_dtype": "bfloat16",
+    "offload": null,
+    "quantization": null,
+    "kwargs": {},
+    "path_kwarg": "pretrained_model_name_or_path"
+  }
+}

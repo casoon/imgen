@@ -340,7 +340,7 @@ impl Estimator {
 }
 
 /// `<os>-<arch>[-<memory>gb]`, e.g. `macos-aarch64-48gb`. The memory is only included where it
-/// can be detected (macOS); override the label whenever it does not fit the machine.
+/// can be detected (macOS unified memory, NVIDIA VRAM); override the label whenever it does not fit the machine.
 pub fn hardware_label() -> String {
     let mut s = format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH);
     if let Ok(b) = crate::local::resources::MemoryBudget::detect() {

@@ -8,9 +8,9 @@ use std::time::Duration;
 use anyhow::{bail, Context, Result};
 
 use super::backend::{LocalBackend, LocalConfig};
-use super::resources::{AdjustPolicy, BudgetProfile, EstimateParams, MemoryBudget};
+use super::resources::{AdjustPolicy, BudgetProfile, EstimateParams, MemoryBudget, MemoryKind};
 use super::worker::{Timeouts, WorkerSpec};
-use crate::models::catalog::Catalog;
+use crate::models::catalog::{Catalog, Platform};
 use crate::models::store::ModelStore;
 use crate::route::LocalLimits;
 
@@ -30,7 +30,7 @@ pub struct LocalArgs {
         long,
         value_name = "NAME",
         default_value = "mflux",
-        value_parser = ["mflux", "fake"],
+        value_parser = ["mflux", "diffusers", "fake"],
         help_heading = "Local backend"
     ))]
     pub engine: String,
@@ -56,14 +56,36 @@ pub struct LocalArgs {
     )]
     pub models_dir: Option<PathBuf>,
 
-    /// Memory budget [default: detected from this Mac].
+    /// Memory budget as a named size [default: detected: unified memory on a Mac, NVIDIA VRAM
+    /// elsewhere]. For other sizes use --memory-gib.
     #[cfg_attr(feature = "cli", arg(
         long,
         value_name = "PROFILE",
-        value_parser = ["unified16", "vram8"],
+        value_parser = clap::builder::PossibleValuesParser::new(BudgetProfile::NAMES),
+        conflicts_with_all = ["memory_gib", "memory_kind"],
         help_heading = "Local backend"
     ))]
     pub memory_profile: Option<String>,
+
+    /// Memory budget in GiB; needs --memory-kind.
+    #[cfg_attr(feature = "cli", arg(
+        long,
+        value_name = "N",
+        value_parser = clap::value_parser!(u64).range(1..=4096),
+        requires = "memory_kind",
+        help_heading = "Local backend"
+    ))]
+    pub memory_gib: Option<u64>,
+
+    /// Kind of the memory given with --memory-gib.
+    #[cfg_attr(feature = "cli", arg(
+        long,
+        value_name = "KIND",
+        value_parser = ["unified", "vram"],
+        requires = "memory_gib",
+        help_heading = "Local backend"
+    ))]
+    pub memory_kind: Option<String>,
 
     /// Agree that a job which does not fit the memory budget runs smaller (same aspect ratio,
     /// sides a multiple of 16). Without this flag such a job is refused.
@@ -80,6 +102,8 @@ impl Default for LocalArgs {
             engine_params: None,
             models_dir: None,
             memory_profile: None,
+            memory_gib: None,
+            memory_kind: None,
             allow_downscale: false,
         }
     }
@@ -99,12 +123,27 @@ fn home(rel: &str) -> Option<PathBuf> {
 
 impl LocalArgs {
     fn budget(&self) -> Result<MemoryBudget> {
-        Ok(match self.memory_profile.as_deref() {
-            Some("unified16") => MemoryBudget::profile(BudgetProfile::Unified16),
-            Some("vram8") => MemoryBudget::profile(BudgetProfile::Vram8),
-            _ => MemoryBudget::detect()
-                .map_err(|e| anyhow::anyhow!("{e}; pass --memory-profile unified16|vram8"))?,
-        })
+        if let Some(name) = self.memory_profile.as_deref() {
+            let p = BudgetProfile::from_name(name)
+                .with_context(|| format!("Unknown memory profile {name:?}"))?;
+            return Ok(MemoryBudget::profile(p));
+        }
+        match (self.memory_gib, self.memory_kind.as_deref()) {
+            (Some(g), Some(k)) => {
+                let kind = match k {
+                    "unified" => MemoryKind::Unified,
+                    "vram" => MemoryKind::Vram,
+                    other => bail!("Unknown memory kind {other:?} (unified or vram)"),
+                };
+                Ok(MemoryBudget::from_gib(g, kind))
+            }
+            (None, None) => MemoryBudget::detect().map_err(|e| {
+                anyhow::anyhow!(
+                    "{e}; pass --memory-profile NAME or --memory-gib N --memory-kind unified|vram"
+                )
+            }),
+            _ => bail!("--memory-gib and --memory-kind belong together"),
+        }
     }
 
     fn store(&self) -> Result<ModelStore> {
@@ -124,6 +163,8 @@ impl LocalArgs {
             estimate: EstimateParams::default(),
             adjust: self.adjust(),
             store: Some(self.store()?),
+            platform: Platform::host(),
+            engine: self.engine.clone(),
         })
     }
 
@@ -176,6 +217,8 @@ impl LocalArgs {
         };
         let mut cfg = LocalConfig::new(spec, self.budget()?);
         cfg.adjust = self.adjust();
+        cfg.platform = Platform::host();
+        cfg.engine = self.engine.clone();
         cfg.engine_params = self.engine_params()?;
         Ok(LocalBackend::new(catalog.clone(), Some(self.store()?), cfg))
     }
@@ -205,6 +248,35 @@ mod tests {
             ..a
         };
         assert_eq!(a.adjust(), AdjustPolicy::AllowDownscale);
+    }
+
+    #[test]
+    fn generic_memory_flags_and_profiles_give_the_same_budget() {
+        let g = LocalArgs {
+            memory_gib: Some(32),
+            memory_kind: Some("unified".into()),
+            ..LocalArgs::default()
+        };
+        let p = LocalArgs {
+            memory_profile: Some("unified32".into()),
+            ..LocalArgs::default()
+        };
+        assert_eq!(g.budget().unwrap(), p.budget().unwrap());
+        let v = LocalArgs {
+            memory_gib: Some(20),
+            memory_kind: Some("vram".into()),
+            ..LocalArgs::default()
+        };
+        let b = v.budget().unwrap();
+        assert_eq!(
+            (b.total_bytes, b.kind),
+            (20 * crate::local::resources::GIB, MemoryKind::Vram)
+        );
+        let half = LocalArgs {
+            memory_gib: Some(20),
+            ..LocalArgs::default()
+        };
+        assert!(half.budget().is_err());
     }
 
     #[test]
