@@ -164,6 +164,9 @@ All notable changes to this project are documented in this file. The format foll
   (0.28.0).
 - **Pages:** the start page shows the `imgen plan` and `--max-cost` outputs as colored terminal
   scenes (castwright), with narrow variants for phones, on the English and German pages.
+- **Pages:** the start page lists the real local catalog as a terminal scene and describes local
+  inference on Mac (MFLUX) and on Windows or Linux with NVIDIA (diffusers), with the memory
+  classes; both are still marked as not yet run on hardware.
 - **Pages:** the footer links the matching CASOON service page.
 - **Docs:** README and docs no longer call imgen feature-complete; the status says what runs and
   that the local backend is experimental.
