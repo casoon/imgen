@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "type": "flow",
+  "title": "How imgen builds an image series from a project",
+  "description": "The manifest imgen.yaml lists assets and scenes. imgen plan classifies every scene as create, update, unchanged, missing, blocked or orphan and sends nothing. imgen apply runs only the planned jobs, stores each candidate in a cache and records the result in imgen.lock. imgen review compares the candidates and you select or approve one. imgen export writes the selected images and storyboard.json.",
+  "source": "docs/reference/build.md and docs/reference/cli.md (plan, apply, review, select, approve, export), as of 2026-12-14",
+  "width": 1084,
+  "height": 170,
+  "flow": {
+    "nodes": [
+      { "id": "manifest", "label": "imgen.yaml", "sublabel": "assets, scenes, profiles", "kind": "start" },
+      { "id": "plan", "label": "plan", "sublabel": "sends nothing" },
+      { "id": "apply", "label": "apply", "sublabel": "only the planned jobs" },
+      { "id": "review", "label": "review", "sublabel": "select, approve, reject" },
+      { "id": "export", "label": "export", "sublabel": "images + storyboard.json" },
+      { "id": "out", "label": "Selected images", "kind": "end" }
+    ],
+    "edges": [
+      { "from": "manifest", "to": "plan" },
+      { "from": "plan", "to": "apply" },
+      { "from": "apply", "to": "review" },
+      { "from": "review", "to": "export" },
+      { "from": "export", "to": "out" }
+    ],
+    "mainPath": ["manifest", "plan", "apply", "review", "export", "out"],
+    "orientation": "landscape"
+  }
+}

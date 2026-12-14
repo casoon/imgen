@@ -1,0 +1,287 @@
+---
+import {
+  Badge,
+  Badges,
+  Button,
+  CodeBlock,
+  Faq,
+  Hero,
+  Install,
+  Quickstart,
+  Section,
+  Split,
+  StatBand,
+} from '@casoon/pages-theme/components';
+import Base from '@casoon/pages-theme/layouts/Base.astro';
+import { url } from '@casoon/pages-theme/lib/url';
+import config from 'virtual:casoon-pages/config';
+import gallery from '../../../../examples/gallery/gallery.json';
+// Animated SVG built with castwright from site/captures/batch.terminal.yaml (see capture.sh).
+import batchSvg from '../../../captures/batch.svg?url';
+import Diagram from '../../components/Diagram.astro';
+import { galleryImages } from '../../showcase';
+import { captures, commands, stats } from '../../start-page';
+
+const strip = gallery.images.slice(0, 4).map((img) => ({
+  ...img,
+  image: galleryImages[`../../examples/gallery/${img.file}`],
+  href: url(`showcase/gallery-${img.file.replace(/\.webp$/, '')}/`),
+}));
+
+const alternates = [
+  { lang: 'en' as const, href: url('') },
+  { lang: 'de' as const, href: url('de/') },
+];
+---
+
+<Base lang="de" alternates={alternates}>
+  <Hero
+    lang="de"
+    title="Bildserien, gebaut aus einem Projektmanifest."
+    lead="imgen liest ein YAML-Manifest aus Assets und Szenen, plant, was erzeugt werden muss, und führt nur das aus, bei Replicate oder mit einem lokalen Modell. Jeder Kandidat bleibt erhalten, wird geprüft und ausgewählt; exportiert werden die gewählten Bilder samt Storyboard."
+  >
+    <Install commands={commands.install} />
+    <Badges>
+      <Badge>MIT</Badge>
+      <Badge>v{config.version}</Badge>
+      <Badge>Rust-CLI</Badge>
+      <Badge>macOS + Linux</Badge>
+    </Badges>
+    <div slot="output" class="hero-out">
+      <CodeBlock
+        code={`$ imgen plan my-project --backend replicate\n${captures.plan}`}
+        lang="text"
+        title="imgen plan"
+        label="Ausgabe"
+      />
+    </div>
+  </Hero>
+
+  <StatBand
+    lang="de"
+    items={[
+      { value: stats.projectCommands, label: 'Projekt-Unterbefehle, von init bis export' },
+      { value: stats.exitCodes, label: 'dokumentierte Exit-Codes, 3 steht für offene Arbeit' },
+      { value: stats.mcpTools, label: 'MCP-Tools für dasselbe Projekt' },
+      { value: stats.releaseTargets, label: 'vorgebaute Release-Ziele' },
+    ]}
+  />
+
+  <Split
+    title="Projekte sind YAML-Manifeste"
+    lead="Ein Projekt ist eine versionierte YAML-Datei (`imgen.yaml`) mit visuellen Ressourcen (Figuren, Orte, Objekte, Stile mit Zustandsvarianten), Szenen, Profilen und Ausgaben. `imgen validate` meldet unbekannte Felder, doppelte IDs, fehlende Referenzen und Zyklen mit Datei, Zeile und Pfad; `imgen init` schreibt dieses Beispiel."
+    points={[
+      'Szenen werden in der Reihenfolge Szene, Profil, Standard aufgelöst und nie stillschweigend skaliert.',
+      'Referenzbilder sind nach Rolle und Priorität geordnet und werden abgelehnt, wenn ein Modell weniger aufnimmt.',
+      'Rechte und Lizenzen werden geführt; kommerzielle Szenen mit unklaren Modellen oder Assets sind standardmäßig gesperrt.',
+    ]}
+    links={[{ label: 'Projektmanifest (englisch)', href: url('docs/reference/project/') }]}
+  >
+    <CodeBlock code={captures.manifest} lang="yaml" title="imgen.yaml" label="YAML" />
+  </Split>
+
+  <Section
+    title="Vom Manifest zu den exportierten Bildern"
+    lead="`plan` zeigt, was laufen würde, und sendet nichts. `apply` führt nur die geplanten Jobs aus und hält das Ergebnis in einer Lockdatei fest. `review` vergleicht die Kandidaten, `export` schreibt die gewählten Bilder."
+  >
+    <Diagram name="project-flow-de" format="svg" narrow={{ width: 320, height: 620 }} />
+    <p class="note">
+      Fingerprints umfassen die aufgelöste Anfrage, die Bytes der Referenzen, die Modellrevision
+      und die Backend-Version. <code>imgen.lock</code> ist portabel und deterministisch; ein
+      zweites <code>apply</code> führt keinen Job aus.
+    </p>
+    <div class="links">
+      <Button href={url('docs/reference/build/')} variant="secondary">Build-Engine (englisch)</Button>
+      <Button href={url('docs/reference/cli/')} variant="quiet">CLI-Referenz (englisch) →</Button>
+    </div>
+  </Section>
+
+  <Split
+    title="Kandidaten prüfen, dann exportieren"
+    lead="Jedes erzeugte Bild bleibt als Kandidat in einem inhaltsadressierten Cache. `imgen review` listet Bewertungen und eine Rangfolge, die nur ein Vorschlag ist; eine manuelle Auswahl mit `select` oder `approve` hat Vorrang. `imgen export` schreibt `<scene>.<ext>` und `storyboard.json`, auf Wunsch mit deterministischer Skalierung und Neucodierung als abgeleitete Dateien."
+    reverse
+    links={[{ label: 'Export (englisch)', href: url('docs/reference/build/#export') }]}
+  >
+    <CodeBlock code={commands.review} lang="shell" title="Terminal" label="Shell" />
+  </Split>
+
+  <Section
+    title="Kostenschätzung und Budget"
+    lead="Laufzeiten und Cloud-Kosten stammen aus eigenen Messungen und der eigenen Preisliste. Ohne passenden Eintrag bleibt der Wert unbekannt, und `--max-cost` sperrt Cloud-Jobs, deren Kosten das Limit übersteigen oder unbekannt sind, bevor etwas gesendet wird. Die Preisliste im Repository enthält Beispielzahlen und sagt das selbst."
+    links={[{ label: 'Schätzungen und Budget (englisch)', href: url('docs/reference/build/#estimates-and-budget') }]}
+  >
+    <CodeBlock
+      code={`$ imgen plan my-project --backend replicate --prices prices.example.json --max-cost 0.01\n${captures.budget}`}
+      lang="text"
+      title="imgen plan --max-cost"
+      label="Ausgabe"
+     
+    />
+  </Section>
+
+  <Section
+    title="Ein Modellkatalog, installiert und geprüft"
+    lead="`imgen models` arbeitet mit einem versionierten Katalog (ID, Revision, Backend, Quantisierung, Fähigkeiten, Größengrenzen, Lizenz, Quelle). Downloads sind fortsetzbar und werden per Größe und SHA-256 geprüft, `verify` arbeitet offline, `remove` löscht nur, was imgen installiert hat. Eine Szene mit `model: auto` erhält ihr Modell nach Fähigkeiten; der Plan nennt den Grund."
+    links={[{ label: 'Modellkatalog und -speicher (englisch)', href: url('docs/reference/models/') }]}
+  >
+    <CodeBlock
+      code={`$ imgen models list --catalog catalog.fixture.json\n${captures.models}`}
+      lang="text"
+      title="imgen models list"
+      label="Ausgabe"
+    />
+    <p class="note">Der Katalog ist die Test-Fixture des Repositorys; die Modelle darin sind Platzhalter.</p>
+  </Section>
+
+  <Split
+    eyebrow="Experimentell"
+    title="Lokale Inferenz auf Apple Silicon: noch nicht auf Hardware gelaufen"
+    lead="`--backend local` führt Jobs in einem dauerhaften Worker-Prozess aus (`worker/imgen_worker.py`, Engine MFLUX) und sendet nichts nach außen. Protokoll, Speicherbudget (Profile für 16 GB Unified Memory und 8 GB VRAM) und Job-Zulassung sind umgesetzt und mit einer Fake-Engine getestet. Die MFLUX-Engine lief noch nicht auf Hardware, und die Speicherschätzungen sind ungemessene Platzhalter."
+    links={[
+      { label: 'Lokaler Worker (englisch)', href: url('docs/reference/worker-protocol/') },
+      { label: 'Prototyp-Runbook (englisch)', href: url('docs/reference/local-prototype/') },
+    ]}
+  >
+    <CodeBlock code={commands.local} lang="shell" title="Terminal" label="Shell" wrap />
+  </Split>
+
+  <Split
+    title="Bibliothek, HTTP-API und MCP-Server"
+    lead="Das Crate ist eine Rust-Bibliothek mit dünnem Binary: `imgen::api` plant und baut ein Projekt ohne Kommandozeile. `imgen serve` (HTTP-API) und `imgen mcp` (MCP-Tools über stdio) sind Cargo-Features, die das Standard-Binary weglässt. Beide arbeiten nur mit Projekten, die per `--project` registriert sind, und nutzen ein Cloud-Backend nur, wenn die Anfrage es nennt."
+    reverse
+    links={[
+      { label: 'Rust-Bibliothek (englisch)', href: url('docs/reference/library/') },
+      { label: 'HTTP-API (englisch)', href: url('docs/reference/http-api/') },
+      { label: 'MCP-Server (englisch)', href: url('docs/reference/mcp/') },
+    ]}
+  >
+    <CodeBlock code={commands.frontEnds} lang="shell" title="Terminal" label="Shell" wrap />
+  </Split>
+
+  <Split
+    title="Einzelne Prompts und JSON-Batches laufen weiter"
+    lead="Die ursprüngliche Nutzung ist unverändert: ein Prompt oder eine JSON-Prompt-Datei mit gemeinsamen Standardwerten. imgen liest das Eingabeschema jedes Replicate-Modells und sendet die Größe als exakte Pixel, als nächstes erlaubtes Seitenverhältnis oder als Breite und Höhe. `imgen convert batch.json` macht aus einem Batch ein Projektmanifest oder nennt den Job, der nicht passt."
+    links={[
+      { label: 'Batch-Modus (englisch)', href: url('docs/guides/batch-mode/') },
+      { label: 'Schema-Erkennung (englisch)', href: url('docs/guides/schema-detection/') },
+    ]}
+  >
+    <img
+      class="terminal-demo"
+      src={batchSvg}
+      width="410.4"
+      height="404"
+      alt="Terminal: imgen --version gibt imgen 0.3.1 aus. cat jobs.json zeigt eine Prompt-Datei mit zwei Jobs, der zweite ohne Feld out. Mit einem Platzhalter-Token bricht imgen --prompt-file jobs.json mit Failed to parse prompt file jobs.json, caused by missing field out ab, bevor eine API-Anfrage erfolgt. echo $? gibt 1 aus."
+    />
+  </Split>
+
+  <Section
+    title="Mit imgen erzeugt"
+    lead="Einmal mit ideogram-ai/ideogram-v3-quality erzeugt und eingecheckt, da die Erzeugung einen Replicate-Token braucht. Prompt und Befehl jedes Bildes stehen in der Showcase."
+    links={[{ label: 'Showcase (englisch)', href: url('showcase/') }]}
+  >
+    <ul class="strip">
+      {
+        strip.map((img) => (
+          <li>
+            <a href={img.href}>
+              <img
+                src={img.image?.src}
+                width={img.image?.width}
+                height={img.image?.height}
+                alt={img.alt}
+                loading="lazy"
+                decoding="async"
+              />
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </Section>
+
+  <Quickstart
+    lang="de"
+    lead="Von der Installation bis zum ersten Plan. Planen braucht keinen Token, Erzeugen schon."
+    steps={[
+      'imgen per Install-Skript, Release-Archiv oder Cargo installieren.',
+      'Mit <code>imgen init</code> ein Beispielprojekt anlegen und mit <code>imgen plan</code> prüfen.',
+      '<code>REPLICATE_API_TOKEN</code> setzen und <code>imgen apply --backend replicate</code> ausführen.',
+    ]}
+  >
+    <CodeBlock code={commands.firstSteps} lang="shell" title="Terminal" label="Shell" />
+  </Quickstart>
+
+  <Faq
+    lang="de"
+    items={[
+      {
+        q: 'Braucht imgen plan einen Token oder sendet es etwas?',
+        a: 'Nein. plan, status und validate lesen nur Dateien; plan startet nichts und schreibt nichts. Nur das Absenden eines Jobs braucht REPLICATE_API_TOKEN.',
+      },
+      {
+        q: 'Wann spricht imgen mit einem Cloud-Dienst?',
+        a: 'Nur mit --backend replicate oder backend.allow_cloud: true im Manifest. Ohne beides markiert der Plan Cloud-Jobs als blockiert. --backend local schaltet nie ein Cloud-Backend frei.',
+      },
+      {
+        q: 'Ist die lokale Erzeugung getestet?',
+        a: 'Worker-Protokoll, Speicherbudget und Job-Zulassung sind mit einer Fake-Engine getestet. Die MFLUX-Engine lief noch nicht auf Hardware; --backend local gilt daher als experimentell.',
+      },
+      {
+        q: 'Was passiert, wenn die Kosten eines Jobs unbekannt sind?',
+        a: 'Sie bleiben im Plan unbekannt. Ist --max-cost oder backend.max_cost_usd gesetzt, wird ein Cloud-Job mit unbekannten Kosten gesperrt, bevor etwas gesendet wird.',
+      },
+      {
+        q: 'Laufen bestehende JSON-Prompt-Dateien weiter?',
+        a: 'Ja, mit --prompt-file. Eine Datei mit einem unbekannten Feld wird vor jeder Anfrage abgelehnt, jedes unbekannte Feld wird genannt. imgen convert macht aus einem Batch ein Projektmanifest.',
+      },
+      {
+        q: 'Welche Plattformen gibt es, und liegt imgen auf crates.io?',
+        a: 'Release-Binaries gibt es für macOS und Linux auf x86_64 und arm64. Eine Windows-Version fehlt; cargo install --git baut aus dem Quelltext. Das Crate imgen auf crates.io ist ein anderes Projekt.',
+      },
+    ]}
+  />
+</Base>
+
+<style>
+  /* Never scale the SVG beyond a readable terminal size. */
+  .terminal-demo {
+    display: block;
+    width: 100%;
+    max-width: 540px;
+    height: auto;
+    margin: 0 auto;
+  }
+  .hero-out {
+    text-align: left;
+  }
+  .note {
+    margin: 16px 0 0;
+    font-size: 14.5px;
+  }
+  .links {
+    margin-top: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+  .strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+    gap: 14px;
+    margin: 0;
+    padding: 18px;
+    list-style: none;
+  }
+  .strip a {
+    display: block;
+    border-radius: 10px;
+  }
+  .strip img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 10px;
+  }
+</style>

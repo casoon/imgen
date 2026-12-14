@@ -1,0 +1,10 @@
+project my-project  plan 7c798ef1a7c7
+  blocked   harbor  -> output/harbor.png
+      no lock entry: the scene was never built
+      cost unknown (no price for this model), so it cannot be checked against the budget of $0.01; nothing is sent
+  blocked   lighthouse  -> output/lighthouse.png
+      no lock entry: the scene was never built
+      cost unknown (no price for this model), so it cannot be checked against the budget of $0.01; nothing is sent
+0 job(s) to run; create 0, update 0, unchanged 0, missing 0, blocked 2, orphan 0
+estimate: time unknown, cost $0.00
+note: prices example-2026-12-14 are examples, not a provider's real prices

@@ -7,6 +7,10 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Added
 
+- **Models:** catalogs for two public Apache-2.0 models in `catalogs/`, with engine parameters
+  for the local worker: a 4-bit MFLUX conversion of FLUX.1-schnell (text to image, 9.6 GB) and
+  FLUX.2 klein 4B (up to 4 reference images, 16.0 GB). Revisions, sizes and hashes are pinned;
+  neither has been run on hardware yet.
 - **Models:** `imgen models` with `list`, `info`, `pull`, `verify` and `remove`, backed by a
   versioned model catalog (id, revision, backend, quantization, capabilities, size limits,
   license, source). Downloads are resumable and checked by size and SHA-256; an interrupted
@@ -144,8 +148,12 @@ All notable changes to this project are documented in this file. The format foll
   [Inventory and architecture](https://casoon.github.io/imgen/docs/reference/architecture/).
 - **CLI:** a prompt that is exactly the word `models` or `validate` is now read as the subcommand. The
   `REPLICATE_API_TOKEN` error no longer prints the `Caused by` line.
-- **Pages:** the project site uses the current shared theme (0.27.0).
+- **Pages:** the start page presents the build system with real `plan`, `models` and budget
+  output and a flow diagram, has a German version, and the site uses the current shared theme
+  (0.28.0).
 - **Pages:** the footer links the matching CASOON service page.
+- **Docs:** README and docs no longer call imgen feature-complete; the status says what runs and
+  that the local backend is experimental.
 - **Docs:** the [batch mode guide](https://casoon.github.io/imgen/docs/guides/batch-mode/) shows how
   a batch run proceeds as a diagram.
 - **Site:** the footer follows the page language instead of always showing German text, and the

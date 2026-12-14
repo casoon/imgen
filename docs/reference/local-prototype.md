@@ -29,6 +29,37 @@ numbers into the project plan only from those files.
   documentation. imgen does not download them in this step. Record the model's name, revision or
   commit, quantization and license text location.
 
+## Prepared catalogs
+
+Two catalogs in `catalogs/` cover the two runs. Revision, file sizes and SHA-256 hashes come from
+the Hugging Face API at the pinned commit; both repositories are public (not gated) and
+Apache-2.0. Size limits marked conservative below are not from the model documentation.
+
+| Catalog | Model | Use | Download | Notes |
+| --- | --- | --- | --- | --- |
+| `flux1-schnell.catalog.json` | `mflux-community/flux-1-schnell-mflux-q4` | 16:9 text-to-image | 9.6 GB | Community 4-bit conversion of FLUX.1-schnell for MFLUX; no reference images; sides 256 to 1024 (conservative). |
+| `flux2-klein-4b.catalog.json` | `black-forest-labs/FLUX.2-klein-4B` | reference-guided scene | 16.0 GB | bf16; up to 4 references (from the provider's API reference); sides 64 to 2048, 4 MP. |
+
+Each catalog has an engine parameter file next to it (`*.engine-params.json`, keyed by model id),
+which replaces the hand-written `params.json` of step 2 when you run through `imgen apply`.
+
+```sh
+imgen models --catalog catalogs/flux1-schnell.catalog.json pull mflux-community/flux-1-schnell-mflux-q4
+imgen models --catalog catalogs/flux2-klein-4b.catalog.json pull black-forest-labs/FLUX.2-klein-4B
+```
+
+A project then runs with the local backend, for example:
+
+```sh
+imgen apply --backend local --worker worker/imgen_worker.py --engine mflux \
+  --catalog catalogs/flux2-klein-4b.catalog.json \
+  --engine-params catalogs/flux2-klein-4b.engine-params.json
+```
+
+Not yet verified: that `pull` completes against the Hugging Face CDN, that MFLUX loads the
+pre-quantized schnell directory without a quantize setting, and whether MFLUX needs the 78-byte
+`manifest.json` of that repository (it is listed to be safe).
+
 ## 1. Check the worker sees MFLUX
 
 ```sh

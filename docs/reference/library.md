@@ -1,6 +1,6 @@
 ---
 title: Rust library
-description: Plan and apply a project from Rust code without a command line: options, errors, cancellation, progress, jobs and Cargo features.
+description: "Plan and apply a project from Rust code without a command line: options, errors, cancellation, progress, jobs and Cargo features."
 order: 9
 ---
 
