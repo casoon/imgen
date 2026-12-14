@@ -1,0 +1,82 @@
+{
+  "models": {
+    "ratio-enum": {
+      "id": "ver-ratio-enum",
+      "openapi_schema": { "components": { "schemas": { "Input": { "properties": {
+        "prompt": { "type": "string" },
+        "aspect_ratio": { "enum": ["1:1", "16:9", "4:3", "3:2", "9:16"] },
+        "output_format": { "enum": ["webp", "png"] }
+      } } } } }
+    },
+    "ratio-custom": {
+      "id": "ver-ratio-custom",
+      "openapi_schema": { "components": { "schemas": { "Input": { "properties": {
+        "aspect_ratio": { "enum": ["1:1", "custom"] },
+        "output_format": { "enum": ["webp", "png"] }
+      } } } } }
+    },
+    "ratio-ref": {
+      "id": "ver-ratio-ref",
+      "openapi_schema": { "components": { "schemas": {
+        "aspect_ratio": { "enum": ["1:1", "3:4", "4:3"] },
+        "Input": { "properties": {
+          "aspect_ratio": { "allOf": [{ "$ref": "#/components/schemas/aspect_ratio" }] }
+        } }
+      } } }
+    },
+    "plain-size": {
+      "id": "ver-plain-size",
+      "openapi_schema": { "components": { "schemas": { "Input": { "properties": {
+        "width": { "type": "integer" },
+        "height": { "type": "integer" }
+      } } } } }
+    }
+  },
+  "cases": [
+    {
+      "name": "enum ratio, png requested from API",
+      "model": "ratio-enum",
+      "job": { "prompt": "a cat", "width": 1024, "height": 768, "webp": null },
+      "expected": {
+        "version": "ver-ratio-enum",
+        "input": { "prompt": "a cat", "aspect_ratio": "4:3", "output_format": "png" }
+      }
+    },
+    {
+      "name": "enum ratio, server-side webp",
+      "model": "ratio-enum",
+      "job": { "prompt": "a city", "width": 1920, "height": 1080, "webp": 80.0 },
+      "expected": {
+        "version": "ver-ratio-enum",
+        "input": { "prompt": "a city", "aspect_ratio": "16:9", "output_format": "webp", "output_quality": 80 }
+      }
+    },
+    {
+      "name": "custom ratio passes exact pixels, quality truncated",
+      "model": "ratio-custom",
+      "job": { "prompt": "a cafe", "width": 1024, "height": 768, "webp": 75.5 },
+      "expected": {
+        "version": "ver-ratio-custom",
+        "input": { "prompt": "a cafe", "aspect_ratio": "custom", "width": 1024, "height": 768, "output_format": "webp", "output_quality": 75 }
+      }
+    },
+    {
+      "name": "ratio enum behind allOf/$ref, no output_format",
+      "model": "ratio-ref",
+      "job": { "prompt": "a portrait", "width": 768, "height": 1024, "webp": 80.0 },
+      "expected": {
+        "version": "ver-ratio-ref",
+        "input": { "prompt": "a portrait", "aspect_ratio": "3:4" }
+      }
+    },
+    {
+      "name": "no aspect_ratio sends width and height",
+      "model": "plain-size",
+      "job": { "prompt": "a reef", "width": 640, "height": 480, "webp": null },
+      "expected": {
+        "version": "ver-plain-size",
+        "input": { "prompt": "a reef", "width": 640, "height": 480 }
+      }
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+schema_version: 1
+project:
+  id: p
+assets:
+  - id: elin
+    kind: figure
+    description: e
+    references:
+      - path: ../secret.png
+      - path: /etc/passwd
+      - path: refs/../../x.png
+outputs:
+  - id: o
+    dir: ../out
+    format: png

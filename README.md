@@ -180,6 +180,63 @@ Options:
   -V, --version             Print version
 ```
 
+### Local models
+
+`imgen models list|info|pull|verify|remove` manages models described by a versioned catalog
+(`--catalog FILE`, `--store DIR`). Downloads are resumable and checked by SHA-256; nothing is sent
+to a cloud service unless you choose one. See
+[Model catalog and store](docs/reference/models.md).
+
+### Projects
+
+A project is a versioned YAML manifest (`imgen.yaml`: visual resources, scenes, profiles) that is
+built like software: only what changed is generated again.
+
+```bash
+imgen init my-project                         # example manifest, model catalog entry, .gitignore line
+imgen validate my-project                     # ids, references, cycles, files, licenses
+imgen plan my-project --backend replicate     # what would run; nothing is sent
+imgen apply my-project --backend replicate    # build; a second apply runs 0 jobs
+imgen generate harbor my-project --force      # build one scene again
+imgen status my-project                       # built scenes, unfinished jobs
+imgen apply my-project --backend local --worker worker/imgen_worker.py   # on this machine
+imgen review my-project                       # candidates, assessments, ranking
+imgen select harbor ab12cd34 my-project --approve   # your choice beats the ranking
+imgen export my-project --out dist --size 1920x1080 # selected images + storyboard.json
+```
+
+`--json` prints one JSON document on stdout (progress goes to stderr), `--dry-run` shows the plan
+and stops. Exit codes: `0` done, `1` error or failed job, `2` usage, `3` finished with work left
+(blocked, pending or unresolved scenes). A cloud backend only runs with `--backend replicate` or
+`backend.allow_cloud: true` in the manifest; `--backend local` uses the persistent worker and
+never sends anything out (`--allow-downscale` is the explicit consent to shrink a job that does
+not fit the memory budget). A scene with `model: auto` gets its model by capability (a scene
+with required references never gets a text-to-image-only model) and the plan says why. Run times
+and cloud costs come from your own measurements and price list and are shown as unknown when
+nothing backs them; `--max-cost` blocks cloud jobs before anything is sent. Scenes can choose
+state variants (clothing, season, injury) without changing the base asset. See [Project manifest](docs/reference/project.md),
+[Build engine](docs/reference/build.md) and [CLI reference](docs/reference/cli.md).
+
+An existing JSON batch keeps working with `--prompt-file`. `imgen convert batch.json` turns it
+into a project manifest without loss, or says what it cannot hold.
+
+### Library, HTTP API and MCP
+
+The crate is a Rust library with a thin binary: `imgen::api` plans and applies a project without
+a command line (`cargo run --example library` shows it with a fake backend, no network). Two
+front ends are left out of the standard binary and enabled with Cargo features:
+
+```bash
+cargo install --git https://github.com/casoon/imgen --features http-api,mcp
+imgen serve --project my-project   # local HTTP API on 127.0.0.1:8750 (/v1/...), token for other addresses
+imgen mcp --project my-project     # MCP tools over stdio: models, plan, generate, job status, cancel
+```
+
+Both only work on projects you register with `--project`, serve artifacts only from the project's
+lockfile and never use a cloud backend unless the request names `cloud` explicitly. See
+[Rust library](docs/reference/library.md), [HTTP API](docs/reference/http-api.md) and
+[MCP server](docs/reference/mcp.md).
+
 ### Rate limiting & timeouts
 
 imgen handles Replicate API rate limits automatically:

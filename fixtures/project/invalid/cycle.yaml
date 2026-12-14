@@ -1,0 +1,16 @@
+schema_version: 1
+project:
+  id: p
+assets:
+  - id: a
+    kind: object
+    description: a
+    uses: [b]
+  - id: b
+    kind: object
+    description: b
+    uses: [c]
+  - id: c
+    kind: object
+    description: c
+    uses: [a]

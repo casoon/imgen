@@ -1,6 +1,23 @@
 CLI tool to generate images via the Replicate API
 
 Usage: imgen [OPTIONS] [PROMPT]
+       imgen <COMMAND>
+
+Commands:
+  models    Manage local models (list, info, pull, verify, remove)
+  init      Create an example project (manifest, model catalog entry, .gitignore line)
+  validate  Validate a project manifest (structure, references, models, licenses)
+  plan      Show what a build would create, update or skip, without running anything
+  apply     Build what the plan says is needed
+  generate  Build one scene
+  status    Show built scenes and unfinished jobs
+  review    Compare the candidates of each scene (assessments, ranking, decisions)
+  select    Make a candidate the scene's image; optionally approve it
+  approve   Approve the scene's current image, or take the approval back
+  reject    Reject a candidate; it drops out of the ranking
+  export    Export the selected images (optionally resized) with a storyboard manifest
+  convert   Convert a JSON batch (--prompt-file) into a project manifest
+  help      Print this message or the help of the given subcommand(s)
 
 Arguments:
   [PROMPT]  Text prompt for image generation (ignored when --prompt-file is used)

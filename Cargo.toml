@@ -7,10 +7,28 @@ license = "MIT"
 repository = "https://github.com/casoon/imgen"
 keywords = ["image-generation", "replicate", "flux", "cli", "ai"]
 categories = ["command-line-utilities", "multimedia::images"]
-exclude = ["site/**", "docs/**", "examples/**"]
+exclude = ["site/**", "docs/**", "examples/**", "!examples/*.rs"]
+
+[features]
+default = ["cli"]
+# The `imgen` binary: argument parsing with clap. Without it the crate is the plain library.
+cli = ["dep:clap"]
+# `imgen serve`: local HTTP API (loopback by default). hyper is already in the tree via reqwest.
+http-api = ["dep:hyper", "dep:hyper-util", "dep:http-body-util"]
+# `imgen mcp`: MCP server over stdio (JSON-RPC, no extra dependency).
+mcp = []
+
+[lib]
+name = "imgen"
+path = "src/lib.rs"
+
+[[bin]]
+name = "imgen"
+path = "src/main.rs"
+required-features = ["cli"]
 
 [dependencies]
-clap = { version = "4", features = ["derive"] }
+clap = { version = "4", features = ["derive"], optional = true }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1", features = ["derive"] }
@@ -18,3 +36,12 @@ serde_json = "1"
 anyhow = "1"
 image = "0.25"
 webp = "0.3"
+sha2 = "0.10"
+hyper = { version = "1", default-features = false, features = ["server", "http1"], optional = true }
+hyper-util = { version = "0.1", default-features = false, features = ["tokio"], optional = true }
+http-body-util = { version = "0.1", optional = true }
+serde-saphyr = { version = "3", default-features = false, features = ["deserialize"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

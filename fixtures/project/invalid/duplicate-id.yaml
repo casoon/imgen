@@ -1,0 +1,10 @@
+schema_version: 1
+project:
+  id: p
+assets:
+  - id: elin
+    kind: figure
+    description: first
+  - id: elin
+    kind: place
+    description: second

@@ -1,0 +1,9 @@
+{
+  "note": "Curated expectations for the semantic assessment tests. The test generates one tiny image per case from `seed`; `seen` is what a stand-in assessor reports for the figures elin and bjorn (null: it gave no answer).",
+  "cases": [
+    { "name": "both-figures", "seed": 21, "seen": { "elin": "yes", "bjorn": "yes" }, "expect": "clean" },
+    { "name": "bjorn-missing", "seed": 22, "seen": { "elin": "yes", "bjorn": "no" }, "expect": "warning" },
+    { "name": "assessor-unsure", "seed": 23, "seen": { "elin": "yes", "bjorn": "unsure" }, "expect": "uncertain" },
+    { "name": "no-answer", "seed": 24, "seen": null, "expect": "uncertain" }
+  ]
+}

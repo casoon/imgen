@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://casoon.github.io/imgen/schema/project.schema.json",
+  "title": "imgen project manifest",
+  "description": "Schema version 1 of imgen.yaml. imgen itself rejects unknown fields and checks ids, references and cycles; this schema covers the structure.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "project"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string" },
+        "default_profile": { "$ref": "#/$defs/id" },
+        "allow_unclear_rights": { "type": "boolean", "default": false }
+      }
+    },
+    "defaults": { "$ref": "#/$defs/settings" },
+    "backend": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allow_cloud": { "type": "boolean", "default": false },
+        "allowed": { "type": "array", "items": { "type": "string" } },
+        "max_cost_usd": { "type": "number", "minimum": 0 }
+      }
+    },
+    "routing": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "locality": { "enum": ["any", "local_only"], "default": "any" },
+        "prefer": {
+          "type": "array",
+          "items": { "enum": ["fastest", "cheapest", "lightest"] }
+        }
+      }
+    },
+    "profiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "model": { "type": "string" },
+          "aspect_ratio": { "$ref": "#/$defs/ratio" },
+          "width": { "$ref": "#/$defs/positive" },
+          "height": { "$ref": "#/$defs/positive" },
+          "steps": { "$ref": "#/$defs/positive" },
+          "seed": { "$ref": "#/$defs/seed" },
+          "variants": { "$ref": "#/$defs/positive" },
+          "commercial": { "type": "boolean" }
+        }
+      }
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "description"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "kind": { "$ref": "#/$defs/kind" },
+          "description": { "type": "string" },
+          "references": { "type": "array", "items": { "$ref": "#/$defs/reference" } },
+          "uses": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+          "variants": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id"],
+              "properties": {
+                "id": { "$ref": "#/$defs/id" },
+                "description": { "type": "string" },
+                "references": { "type": "array", "items": { "$ref": "#/$defs/reference" } }
+              }
+            }
+          },
+          "provenance": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "source": { "type": "string" },
+              "author": { "type": "string" },
+              "revision": { "type": "string" },
+              "created": { "type": "string" }
+            }
+          },
+          "rights": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "license": { "type": "string" },
+              "commercial_use": { "enum": ["allowed", "restricted", "forbidden"] },
+              "restrictions": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "scenes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "prompt"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "prompt": { "type": "string" },
+          "assets": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+          "variants": { "type": "object", "additionalProperties": { "$ref": "#/$defs/id" } },
+          "composition": { "type": "string" },
+          "aspect_ratio": { "$ref": "#/$defs/ratio" },
+          "profile": { "$ref": "#/$defs/id" },
+          "overrides": { "$ref": "#/$defs/settings" }
+        }
+      }
+    },
+    "outputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "dir", "format"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "dir": { "$ref": "#/$defs/relpath" },
+          "format": { "enum": ["png", "webp"] },
+          "quality": { "type": "number", "minimum": 0, "maximum": 100 }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" },
+    "positive": { "type": "integer", "minimum": 1 },
+    "ratio": { "type": "string", "pattern": "^[1-9][0-9]*:[1-9][0-9]*$" },
+    "kind": { "enum": ["figure", "object", "place", "style"] },
+    "relpath": {
+      "type": "string",
+      "description": "Relative to the project directory; no leading slash, no `..`, `.` or empty segments, no backslash or colon.",
+      "pattern": "^(?!/)(?!.*(^|/)(\\.\\.?|)(/|$))[^\\\\:\\u0000-\\u001f]+$"
+    },
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path"],
+      "properties": {
+        "path": { "$ref": "#/$defs/relpath" },
+        "role": { "$ref": "#/$defs/kind" },
+        "priority": { "type": "integer" }
+      }
+    },
+    "seed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule"],
+      "properties": {
+        "rule": { "enum": ["fixed", "per_scene"] },
+        "value": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "model": { "type": "string" },
+        "aspect_ratio": { "$ref": "#/$defs/ratio" },
+        "width": { "$ref": "#/$defs/positive" },
+        "height": { "$ref": "#/$defs/positive" },
+        "steps": { "$ref": "#/$defs/positive" },
+        "seed": { "$ref": "#/$defs/seed" },
+        "variants": { "$ref": "#/$defs/positive" },
+        "commercial": { "type": "boolean" }
+      }
+    }
+  }
+}

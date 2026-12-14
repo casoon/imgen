@@ -1,0 +1,13 @@
+schema_version: 1
+project:
+  id: p
+assets:
+  - id: elin
+    kind: figure
+    description: e
+    uses: [ghost]
+scenes:
+  - id: s1
+    prompt: x
+    assets: [elin, nobody]
+    profile: nope

@@ -1,0 +1,382 @@
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use anyhow::{bail, Context, Result};
+use serde::Deserialize;
+
+use crate::backend::{GenerationRequest, OutputFormat};
+use crate::cli::Cli;
+
+/// Fields a job or the defaults carry that this tool does not know. They are never sent to the
+/// provider and never dropped silently: a run warns, a conversion refuses.
+type Extra = BTreeMap<String, serde_json::Value>;
+
+#[derive(Debug, Deserialize)]
+pub struct PromptJob {
+    pub prompt: String,
+    pub out: PathBuf,
+    #[serde(default)]
+    pub width: Option<u32>,
+    #[serde(default)]
+    pub height: Option<u32>,
+    #[serde(default)]
+    pub model: Option<String>,
+    #[serde(default)]
+    pub webp: Option<f32>,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct JobDefaults {
+    #[serde(default)]
+    width: Option<u32>,
+    #[serde(default)]
+    height: Option<u32>,
+    #[serde(default)]
+    model: Option<String>,
+    #[serde(default)]
+    webp: Option<f32>,
+    #[serde(flatten)]
+    extra: Extra,
+}
+
+#[derive(Debug, Deserialize)]
+struct PromptFile {
+    #[serde(default)]
+    defaults: JobDefaults,
+    jobs: Vec<PromptJob>,
+}
+
+/// Read a prompt file and merge `defaults` into the jobs (job values win).
+pub fn load_prompt_file(path: &Path) -> Result<Vec<PromptJob>> {
+    let content = std::fs::read_to_string(path)
+        .with_context(|| format!("Failed to read prompt file {}", path.display()))?;
+
+    let (defaults, mut jobs) = parse_prompt_file(&content)
+        .with_context(|| format!("Failed to parse prompt file {}", path.display()))?;
+
+    if jobs.is_empty() {
+        bail!("Prompt file contains no jobs");
+    }
+
+    for job in &mut jobs {
+        job.width = job.width.or(defaults.width);
+        job.height = job.height.or(defaults.height);
+        job.model = job.model.take().or_else(|| defaults.model.clone());
+        job.webp = job.webp.or(defaults.webp);
+        for (k, v) in &defaults.extra {
+            job.extra.entry(k.clone()).or_insert_with(|| v.clone());
+        }
+    }
+
+    Ok(jobs)
+}
+
+pub fn build_jobs(cli: &Cli) -> Result<Vec<PromptJob>> {
+    if let Some(ref path) = cli.prompt_file {
+        load_prompt_file(path)
+    } else {
+        let prompt = cli
+            .prompt
+            .clone()
+            .context("Either a prompt argument or --prompt-file is required")?;
+
+        Ok(vec![PromptJob {
+            prompt,
+            out: cli.out.clone(),
+            width: None,
+            height: None,
+            model: None,
+            webp: None,
+            extra: Extra::new(),
+        }])
+    }
+}
+
+/// One warning per unknown field of a job: the field is not used, and the user is told.
+pub fn unknown_field_warnings(jobs: &[PromptJob]) -> Vec<String> {
+    jobs.iter()
+        .enumerate()
+        .flat_map(|(i, job)| {
+            job.extra.keys().map(move |k| {
+                format!(
+                    "Warning: job {} ({}): unknown field \"{k}\" is not supported and is ignored",
+                    i + 1,
+                    job.out.display()
+                )
+            })
+        })
+        .collect()
+}
+
+/// The request one job sends: job value, then `defaults` (already merged), then CLI flag.
+pub fn request_for(job: &PromptJob, cli: &Cli) -> GenerationRequest {
+    let webp_quality = job.webp.or(cli.webp);
+    GenerationRequest {
+        prompt: job.prompt.clone(),
+        model: job.model.clone().unwrap_or_else(|| cli.model.clone()),
+        width: job.width.unwrap_or(cli.width),
+        height: job.height.unwrap_or(cli.height),
+        output_format: match webp_quality {
+            Some(quality) => OutputFormat::Webp { quality },
+            None => OutputFormat::Png,
+        },
+        references: Vec::new(),
+        seed: None,
+        steps: None,
+    }
+}
+
+/// Parse prompt file supporting two formats:
+/// 1. Plain array: `[{ "prompt": ..., "out": ... }, ...]`
+/// 2. Object with defaults: `{ "defaults": { ... }, "jobs": [...] }`
+fn parse_prompt_file(content: &str) -> Result<(JobDefaults, Vec<PromptJob>)> {
+    let value: serde_json::Value = serde_json::from_str(content).context("Invalid JSON")?;
+
+    if value.is_array() {
+        let jobs: Vec<PromptJob> =
+            serde_json::from_value(value).context("Failed to parse jobs array")?;
+        Ok((JobDefaults::default(), jobs))
+    } else if value.is_object() {
+        let file: PromptFile = serde_json::from_value(value)
+            .context("Failed to parse prompt file object (expected \"defaults\" + \"jobs\")")?;
+        Ok((file.defaults, file.jobs))
+    } else {
+        bail!("Prompt file must be a JSON array or an object with \"jobs\"");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::Parser;
+
+    fn parse(content: &str) -> Result<(JobDefaults, Vec<PromptJob>)> {
+        parse_prompt_file(content)
+    }
+
+    #[test]
+    fn parses_plain_array() {
+        let (defaults, jobs) = parse(
+            r#"[{"prompt":"a","out":"a.png"},{"prompt":"b","out":"b.png","width":512,"height":256,"model":"o/m","webp":70}]"#,
+        )
+        .unwrap();
+        assert!(defaults.width.is_none() && defaults.model.is_none());
+        assert_eq!(jobs.len(), 2);
+        assert_eq!(jobs[0].prompt, "a");
+        assert_eq!(jobs[0].out, PathBuf::from("a.png"));
+        assert_eq!(jobs[0].width, None);
+        assert_eq!(jobs[1].width, Some(512));
+        assert_eq!(jobs[1].height, Some(256));
+        assert_eq!(jobs[1].model.as_deref(), Some("o/m"));
+        assert_eq!(jobs[1].webp, Some(70.0));
+    }
+
+    #[test]
+    fn parses_object_with_defaults() {
+        let (defaults, jobs) = parse(
+            r#"{"defaults":{"width":800,"height":600,"model":"o/m","webp":80},"jobs":[{"prompt":"a","out":"a.png"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(defaults.width, Some(800));
+        assert_eq!(defaults.height, Some(600));
+        assert_eq!(defaults.model.as_deref(), Some("o/m"));
+        assert_eq!(defaults.webp, Some(80.0));
+        assert_eq!(jobs.len(), 1);
+    }
+
+    #[test]
+    fn object_without_defaults_is_valid() {
+        let (defaults, jobs) = parse(r#"{"jobs":[{"prompt":"a","out":"a.png"}]}"#).unwrap();
+        assert!(defaults.width.is_none());
+        assert_eq!(jobs.len(), 1);
+    }
+
+    #[test]
+    fn object_without_jobs_is_rejected() {
+        assert!(parse(r#"{"defaults":{"width":1}}"#).is_err());
+    }
+
+    #[test]
+    fn job_without_out_or_prompt_is_rejected() {
+        assert!(parse(r#"[{"prompt":"a"}]"#).is_err());
+        assert!(parse(r#"[{"out":"a.png"}]"#).is_err());
+    }
+
+    #[test]
+    fn invalid_json_and_scalars_are_rejected() {
+        assert!(parse("not json").is_err());
+        let err = parse("42").unwrap_err().to_string();
+        assert!(err.contains("JSON array or an object"), "{err}");
+        assert!(parse("\"x\"").is_err());
+    }
+
+    #[test]
+    fn unknown_fields_are_kept_and_reported_never_dropped_silently() {
+        // CLI-002 AK-02: a provider parameter this tool does not know stays visible.
+        let (defaults, jobs) = parse(
+            r#"{"defaults":{"guidance":3.5},
+                "jobs":[{"prompt":"a","out":"a.png","seed":1,"num_outputs":2}]}"#,
+        )
+        .unwrap();
+        assert_eq!(jobs.len(), 1, "the job still runs");
+        let keys: Vec<&str> = jobs[0].extra.keys().map(String::as_str).collect();
+        assert_eq!(keys, ["num_outputs", "seed"]);
+        assert_eq!(jobs[0].extra["seed"], serde_json::json!(1));
+        assert!(defaults.extra.contains_key("guidance"));
+
+        let warnings = unknown_field_warnings(&jobs);
+        assert_eq!(warnings.len(), 2);
+        assert!(
+            warnings.iter().any(|w| w.contains("\"seed\"")),
+            "{warnings:?}"
+        );
+        assert!(warnings.iter().all(|w| w.contains("a.png")), "{warnings:?}");
+    }
+
+    #[test]
+    fn defaults_extras_reach_every_job_and_job_values_win() {
+        let dir = std::env::temp_dir().join(format!("imgen-test-extra-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("b.json");
+        std::fs::write(
+            &file,
+            r#"{"defaults":{"guidance":3.5},"jobs":[{"prompt":"a","out":"a.png"},
+                {"prompt":"b","out":"b.png","guidance":7}]}"#,
+        )
+        .unwrap();
+        let jobs = load_prompt_file(&file).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(jobs[0].extra["guidance"], serde_json::json!(3.5));
+        assert_eq!(jobs[1].extra["guidance"], serde_json::json!(7));
+        assert_eq!(unknown_field_warnings(&jobs).len(), 2);
+    }
+
+    #[test]
+    fn known_fields_produce_no_warning() {
+        let (_, jobs) =
+            parse(r#"[{"prompt":"a","out":"a.png","width":1,"height":2,"model":"o/m","webp":70}]"#)
+                .unwrap();
+        assert!(unknown_field_warnings(&jobs).is_empty());
+    }
+
+    #[test]
+    fn empty_jobs_parse_but_build_jobs_rejects_them() {
+        let (_, jobs) = parse(include_str!("../examples/prompt-files/empty.json")).unwrap();
+        assert!(jobs.is_empty());
+    }
+
+    #[test]
+    fn shipped_example_files_behave_as_documented() {
+        let (defaults, jobs) = parse(include_str!("../prompts.example.json")).unwrap();
+        assert_eq!(
+            defaults.model.as_deref(),
+            Some("black-forest-labs/flux-1.1-pro")
+        );
+        assert_eq!(defaults.webp, Some(80.0));
+        assert_eq!(jobs.len(), 5);
+        assert!(parse(include_str!("../examples/prompt-files/missing-out.json")).is_err());
+    }
+
+    #[test]
+    fn shipped_example_batch_builds_the_same_requests_as_before() {
+        // CLI-002 AK-01: the old example batch is executable unchanged; these are the requests
+        // it has always produced (job value, then defaults, then CLI flag, then built-in).
+        let cli = Cli::parse_from([
+            "imgen",
+            "--prompt-file",
+            concat!(env!("CARGO_MANIFEST_DIR"), "/prompts.example.json"),
+        ]);
+        let jobs = build_jobs(&cli).unwrap();
+        let reqs: Vec<_> = jobs.iter().map(|j| request_for(j, &cli)).collect();
+        assert_eq!(reqs.len(), 5);
+        let sizes: Vec<_> = reqs.iter().map(|r| (r.width, r.height)).collect();
+        assert_eq!(
+            sizes,
+            [
+                (1024, 768),
+                (1920, 1080),
+                (1024, 768),
+                (768, 1024),
+                (1024, 768)
+            ]
+        );
+        let models: Vec<_> = reqs.iter().map(|r| r.model.as_str()).collect();
+        assert_eq!(models[2], "black-forest-labs/flux-schnell");
+        assert!(models
+            .iter()
+            .enumerate()
+            .all(|(i, m)| i == 2 || *m == "black-forest-labs/flux-1.1-pro"));
+        assert!(reqs
+            .iter()
+            .all(|r| r.output_format == OutputFormat::Webp { quality: 80.0 }
+                && r.references.is_empty()
+                && r.seed.is_none()
+                && r.steps.is_none()));
+        assert!(unknown_field_warnings(&jobs).is_empty());
+        assert_eq!(jobs[1].out, PathBuf::from("output/neon_city.png"));
+    }
+
+    #[test]
+    fn cli_flags_fill_what_job_and_defaults_leave_open() {
+        let cli = Cli::parse_from([
+            "imgen", "a cat", "--width", "640", "--webp", "--out", "c.png",
+        ]);
+        let jobs = build_jobs(&cli).unwrap();
+        let r = request_for(&jobs[0], &cli);
+        assert_eq!((r.width, r.height), (640, 768));
+        assert_eq!(r.model, "black-forest-labs/flux-1.1-pro");
+        assert_eq!(r.output_format, OutputFormat::Webp { quality: 80.0 });
+    }
+
+    #[test]
+    fn build_jobs_single_prompt() {
+        let cli = Cli::parse_from(["imgen", "a cat", "--out", "cat.png"]);
+        let jobs = build_jobs(&cli).unwrap();
+        assert_eq!(jobs.len(), 1);
+        assert_eq!(jobs[0].prompt, "a cat");
+        assert_eq!(jobs[0].out, PathBuf::from("cat.png"));
+        assert!(jobs[0].width.is_none() && jobs[0].model.is_none());
+    }
+
+    #[test]
+    fn build_jobs_requires_prompt_or_file() {
+        let cli = Cli::parse_from(["imgen"]);
+        let err = build_jobs(&cli).unwrap_err().to_string();
+        assert_eq!(err, "Either a prompt argument or --prompt-file is required");
+    }
+
+    #[test]
+    fn build_jobs_merges_defaults_with_job_priority() {
+        let dir = std::env::temp_dir().join(format!("imgen-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("batch.json");
+        std::fs::write(
+            &file,
+            r#"{"defaults":{"width":800,"height":600,"model":"d/m","webp":80},
+                "jobs":[{"prompt":"a","out":"a.png"},{"prompt":"b","out":"b.png","width":10,"model":"j/m"}]}"#,
+        )
+        .unwrap();
+        let cli = Cli::parse_from(["imgen", "--prompt-file", file.to_str().unwrap()]);
+        let jobs = build_jobs(&cli).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!((jobs[0].width, jobs[0].height), (Some(800), Some(600)));
+        assert_eq!(jobs[0].model.as_deref(), Some("d/m"));
+        assert_eq!(jobs[0].webp, Some(80.0));
+        assert_eq!((jobs[1].width, jobs[1].height), (Some(10), Some(600)));
+        assert_eq!(jobs[1].model.as_deref(), Some("j/m"));
+    }
+
+    #[test]
+    fn build_jobs_rejects_empty_batch() {
+        let dir = std::env::temp_dir().join(format!("imgen-test-empty-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("empty.json");
+        std::fs::write(&file, "[]").unwrap();
+        let cli = Cli::parse_from(["imgen", "--prompt-file", file.to_str().unwrap()]);
+        let err = build_jobs(&cli).unwrap_err().to_string();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(err, "Prompt file contains no jobs");
+    }
+}

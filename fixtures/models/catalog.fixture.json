@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "catalog_revision": "fixture-2026-12-14",
+  "models": [
+    {
+      "id": "fixture/text-only",
+      "revision": "fixture-rev-1",
+      "backend": "mock",
+      "quantization": "q4",
+      "capabilities": { "max_references": 0, "aspect_ratios": ["1:1", "4:3"], "features": [] },
+      "limits": { "min_side": 256, "max_side": 2048, "max_pixels": 1048576 },
+      "license": { "spdx": "LicenseRef-fixture" },
+      "source": { "url": "https://example.invalid/fixture/text-only" },
+      "files": [
+        { "path": "weights.bin", "sha256": "0000000000000000000000000000000000000000000000000000000000000000", "size": 16 }
+      ],
+      "fixture": true
+    },
+    {
+      "id": "fixture/with-references",
+      "revision": "fixture-rev-1",
+      "backend": "mock",
+      "capabilities": { "max_references": 3, "features": ["reference_images"] },
+      "limits": { "min_side": 512, "max_side": 1536 },
+      "license": { "spdx": "LicenseRef-fixture", "url": "https://example.invalid/license" },
+      "source": { "url": "https://example.invalid/fixture/with-references" },
+      "files": [],
+      "fixture": true
+    },
+    {
+      "id": "fixture/many-references",
+      "revision": "fixture-rev-1",
+      "backend": "mock",
+      "capabilities": { "max_references": 8, "features": ["reference_images"] },
+      "limits": { "min_side": 256, "max_side": 2048 },
+      "license": { "spdx": "LicenseRef-fixture" },
+      "source": { "url": "https://example.invalid/fixture/many-references" },
+      "files": [],
+      "fixture": true
+    }
+  ]
+}

@@ -5,8 +5,141 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- **Models:** `imgen models` with `list`, `info`, `pull`, `verify` and `remove`, backed by a
+  versioned model catalog (id, revision, backend, quantization, capabilities, size limits,
+  license, source). Downloads are resumable and checked by size and SHA-256; an interrupted
+  download never counts as installed, `verify` works offline and `remove` only deletes models
+  imgen installed. See [Model catalog and store](https://casoon.github.io/imgen/docs/reference/models/).
+- **Projects:** `imgen validate` checks a versioned YAML project manifest (`imgen.yaml`) with a
+  JSON schema (`schema/project.schema.json`): visual resources (figures, places, objects,
+  styles with variants, provenance and rights), scenes, profiles, outputs and backend rules.
+  Unknown fields, duplicate ids, missing references and cycles are reported with file, line and
+  path; scenes resolve with the priority scene, profile, default and are never silently resized;
+  reference images are ordered by role and priority and rejected, not dropped, when a model
+  takes fewer. See [Project manifest](https://casoon.github.io/imgen/docs/reference/project/).
+- **Licenses:** model and asset rights are tracked; unknown status is shown and commercial
+  scenes are blocked for unclear models and assets by default. The provenance record contains no
+  private absolute paths.
+- **Security:** project files must be relative, regular, non-symlink files below a size limit;
+  workers start without a shell; cleanup only removes registered project artifacts.
+- **Security:** a cloud backend only runs after an explicit provider choice or project approval,
+  and errors are redacted so API tokens do not show up in output.
+
+- **Local:** a persistent inference worker (`worker/imgen_worker.py`) behind a local
+  `ImageBackend`: versioned JSON-lines protocol over stdin/stdout with handshake, health check,
+  timeouts and ordered shutdown; weights load once per worker, a model change replaces the worker
+  without leaving a process behind, and a crashed worker fails its job and is restarted on the
+  next one. See [Local worker and resources](https://casoon.github.io/imgen/docs/reference/worker-protocol/).
+- **Local:** memory budget with profiles for 16 GB unified memory and 8 GB VRAM (or detected with
+  `sysctl` on macOS), parallelism of one, and admission of jobs that do not fit: refused with the
+  reason, or shrunk only when the caller explicitly agrees. The estimate constants are unmeasured
+  placeholders until hardware measurements exist.
+- **Local:** prototype tooling for MLX/MFLUX (`worker/measure.py`, runbook
+  [Local prototype](https://casoon.github.io/imgen/docs/reference/local-prototype/)); not yet run on
+  hardware.
+- **Security:** worker output files are registered as project artifacts before they are written,
+  so cleanup covers them and still touches nothing else.
+
+- **Build:** fingerprints over the resolved request, reference bytes, model revision, backend
+  version and parameters, and a portable, deterministic `imgen.lock` without timestamps, absolute
+  paths or credentials. A plan classifies scenes as create, update, unchanged, missing, blocked
+  or orphan without side effects; apply runs only planned jobs, writes outputs atomically, keeps
+  transactional state in `.imgen/` and rejects a stale plan.
+- **Build:** a content-addressed candidate cache with reuse of identical requests, approved
+  images that stay until explicitly replaced, traceable forced regeneration and candidate
+  switching, a persisted job queue with bounded retries, cancel and resume, no blind repeat of
+  external jobs with unknown state, and technical output validation with quarantine. See
+  [Build engine](https://casoon.github.io/imgen/docs/reference/build/).
+
+- **CLI:** project commands `imgen init`, `plan`, `apply`, `generate` and `status`. `plan` shows
+  what would run without sending anything, `apply` runs only the planned jobs (a second `apply`
+  runs none), `generate` builds one scene, `status` lists built scenes and unfinished jobs.
+  `--json` prints one JSON document on stdout with progress on stderr, `--dry-run` stops after the
+  plan. Exit codes are documented: `0` done, `1` error, `2` usage, `3` finished with work left.
+  See [CLI reference](https://casoon.github.io/imgen/docs/reference/cli/).
+- **CLI:** `imgen convert batch.json` turns a JSON batch into a project manifest without loss, or
+  refuses and names the job that does not fit. Batch runs stay supported and unchanged.
+- **Backend:** the request carries optional `seed` and `steps`; the Replicate adapter sends them
+  only when the model schema has the input.
+
+- **Projects:** state variants: a scene chooses a visual state per asset (clothing, injury, age,
+  season); its references and description go into that scene's request and fingerprint while the
+  base asset and other scenes stay as they were. See
+  [State variants](https://casoon.github.io/imgen/docs/reference/project/#state-variants).
+- **CLI:** `--backend local` runs `plan`, `apply` and `generate` on the local worker (`--worker`,
+  `--python`, `--engine`, `--engine-params`, `--models-dir`, `--memory-profile`); the worker is
+  stopped in order at the end of the run and its files are registered as artifacts.
+  `--allow-downscale` is the explicit consent to run a job that does not fit the memory budget
+  smaller. Choosing the local backend never enables a cloud backend and vice versa.
+- **Routing:** `model: auto` picks the model from the catalog by capability (references, size,
+  aspect ratio, license, installed, memory budget, backend, `routing.locality`), ordered by
+  `routing.prefer` (`fastest`, `cheapest`, `lightest`) and measured values. A scene with required
+  references never gets a text-to-image-only model; the plan shows why a model was chosen and why
+  the others were not, and a scene without a qualifying model is blocked. See
+  [Routing](https://casoon.github.io/imgen/docs/reference/build/#routing).
+- **Estimates:** a benchmark file (measurements per hardware, model, quantization and resolution)
+  and a versioned price list feed the plan; anything without a matching measurement or price
+  stays unknown. `--max-cost` or `backend.max_cost_usd` blocks cloud jobs that would exceed the
+  limit, or whose cost is unknown, before anything is sent. The example price list contains
+  made-up numbers and says so. See
+  [Estimates and budget](https://casoon.github.io/imgen/docs/reference/build/#estimates-and-budget).
+- **Quality:** a replaceable assessor (`Assessor` trait) records scores, expected figures,
+  uncertainty, reasons, criteria and assessor version per candidate. A missing figure is a
+  warning and an unsure or absent answer is marked uncertain; an assessment never approves or
+  selects anything and creates no image. The worker protocol documents an optional `assess`
+  extension.
+- **CLI:** `imgen review`, `select`, `approve` and `reject` compare candidates by configurable
+  criteria and weights and record manual decisions with notes. A manual choice beats the
+  ranking, which only makes a suggestion; assessing again generates nothing.
+- **CLI:** `imgen export` writes the selected images as `<scene>.<ext>` with a
+  `storyboard.json` (scene ids in manifest order, export fingerprint over source and
+  transformation, provenance without private paths); optional deterministic resize
+  (`--size 1920x1080`) and re-encoding produce derived files, originals stay untouched. See
+  [Export](https://casoon.github.io/imgen/docs/reference/build/#export).
+
+- **Library:** the crate is now a library with a thin `imgen` binary. `imgen::api` offers `plan`,
+  `apply`, jobs with status and cancel, artifacts and the model list without a command line;
+  `imgen::backend` is the trait for your own backend. Errors carry stable codes, a cancel flag
+  stops a run after the poll in progress, and a progress callback receives each event. The
+  example `cargo run --example library` plans and applies a fixture project with an in-process
+  fake backend (no network). See [Rust library](https://casoon.github.io/imgen/docs/reference/library/).
+- **HTTP API:** `imgen serve` (Cargo feature `http-api`, off by default) offers `/v1/capabilities`,
+  `/v1/plan`, `/v1/jobs` (start, status, cancel) and `/v1/projects/{id}/artifacts`. It listens on
+  loopback; any other address needs `IMGEN_API_TOKEN` and then every request a bearer token.
+  Artifacts are only served when the lockfile lists them, `..` and symbolic links are refused,
+  and a job needs an explicit `backend` (`local` or `cloud`). See
+  [Local HTTP API](https://casoon.github.io/imgen/docs/reference/http-api/).
+- **MCP:** `imgen mcp` (Cargo feature `mcp`, off by default) serves the tools `imgen_models`,
+  `imgen_plan`, `imgen_generate`, `imgen_job_status` and `imgen_cancel` over stdio. Cloud
+  generation only with an explicit `backend: "cloud"`; failures are results with a stable error
+  code, and every plan and job carries `cost_estimate` (unknown is `known: false`). See
+  [MCP server](https://casoon.github.io/imgen/docs/reference/mcp/).
+
 ### Changed
 
+- **Internals:** `clap` is an optional dependency of the default feature `cli`; building the
+  library with `default-features = false` pulls in no argument parser. The `imgen` command line,
+  its output and its exit codes are unchanged.
+- **CLI:** a prompt that is exactly one of the new subcommand words (`init`, `plan`, `apply`,
+  `generate`, `status`, `convert`, `review`, `select`, `approve`, `reject`, `export`) is read as
+  the subcommand.
+- **Build:** `apply` plans again with the options of the run (estimates, budget, routing), so a
+  plan made with them is not rejected as stale. Selecting a candidate no longer depends on cloud
+  consent, because it sends nothing.
+- **Internals:** release builds use thin LTO and one codegen unit: the binary is about 17 percent
+  smaller; a clean release build takes longer.
+- **Worker:** the `fake` test engine now writes a flat image of the requested size instead of
+  1x1 pixel.
+- **CLI:** a batch job or `defaults` with a field imgen does not know now prints a warning
+  instead of ignoring it silently; the field is still not sent to the provider.
+- **Internals:** the source is split into modules. Replicate now sits behind a backend contract
+  (typed request, result, capabilities, errors and job status; asynchronous trait). The command
+  line, the prompt file format and the requests sent to Replicate are unchanged. See
+  [Inventory and architecture](https://casoon.github.io/imgen/docs/reference/architecture/).
+- **CLI:** a prompt that is exactly the word `models` or `validate` is now read as the subcommand. The
+  `REPLICATE_API_TOKEN` error no longer prints the `Caused by` line.
 - **Docs:** the [batch mode guide](https://casoon.github.io/imgen/docs/guides/batch-mode/) shows how
   a batch run proceeds as a diagram.
 - **Site:** the footer follows the page language instead of always showing German text, and the

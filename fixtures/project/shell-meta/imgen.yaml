@@ -1,0 +1,13 @@
+schema_version: 1
+project:
+  id: shell-meta
+assets:
+  - id: odd
+    kind: figure
+    description: "$(touch pwned); `touch pwned` | rm -rf / & echo *"
+    references:
+      - path: "refs/a;b $(touch pwned) `x` &.png"
+scenes:
+  - id: s1
+    prompt: "'; touch pwned; '"
+    assets: [odd]
