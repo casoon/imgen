@@ -9,6 +9,7 @@ export default defineConfig({
   integrations: [
     casoonPages({
       name: 'imgen',
+      casoon: { path: '/ki-automatisierung/', label: 'KI-Automatisierung' },
       description:
         'A Rust CLI that generates images with any Replicate model, from a single prompt or a JSON batch file.',
       tagline: 'Image generation CLI for Replicate',

@@ -142,6 +142,8 @@ All notable changes to this project are documented in this file. The format foll
   [Inventory and architecture](https://casoon.github.io/imgen/docs/reference/architecture/).
 - **CLI:** a prompt that is exactly the word `models` or `validate` is now read as the subcommand. The
   `REPLICATE_API_TOKEN` error no longer prints the `Caused by` line.
+- **Pages:** the project site uses the current shared theme (0.27.0).
+- **Pages:** the footer links the matching CASOON service page.
 - **Docs:** the [batch mode guide](https://casoon.github.io/imgen/docs/guides/batch-mode/) shows how
   a batch run proceeds as a diagram.
 - **Site:** the footer follows the page language instead of always showing German text, and the
