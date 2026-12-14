@@ -238,7 +238,12 @@ outputs:
                 std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
                     .join("fixtures/models/catalog.fixture.json"),
             ),
-            LocalOptions::default(),
+            // A fixed budget profile: automatic detection exists for macOS only, and tests must
+            // behave the same on every OS.
+            LocalOptions {
+                memory_profile: Some("unified16".into()),
+                ..LocalOptions::default()
+            },
             None,
             None,
             None,
