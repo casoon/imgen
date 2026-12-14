@@ -18,6 +18,11 @@ import config from 'virtual:casoon-pages/config';
 import gallery from '../../../examples/gallery/gallery.json';
 // Animated SVG built with castwright from site/captures/batch.terminal.yaml (see capture.sh).
 import batchSvg from '../../captures/batch.svg?url';
+// Animated SVGs built with castwright from site/captures/start-*.terminal.yaml (the real output of start/*.txt, colored).
+import planSvg from '../../captures/start-plan.svg?url';
+import planNarrowSvg from '../../captures/start-plan-narrow.svg?url';
+import budgetSvg from '../../captures/start-budget.svg?url';
+import budgetNarrowSvg from '../../captures/start-budget-narrow.svg?url';
 import Diagram from '../components/Diagram.astro';
 import { galleryImages } from '../showcase';
 import { captures, commands, stats } from '../start-page';
@@ -36,6 +41,7 @@ const alternates = [
 
 <Base alternates={alternates}>
   <Hero
+    frame="glow-edge"
     title="Image series, built from a project manifest."
     lead="imgen reads a YAML manifest of assets and scenes, plans what has to be generated and runs only that, on Replicate or on a local model. It keeps every candidate, lets you review and select, and exports the chosen images with a storyboard."
   >
@@ -46,14 +52,10 @@ const alternates = [
       <Badge>Rust CLI</Badge>
       <Badge>macOS + Linux</Badge>
     </Badges>
-    <div slot="output" class="hero-out">
-      <CodeBlock
-        code={`$ imgen plan my-project --backend replicate\n${captures.plan}`}
-        lang="text"
-        title="imgen plan"
-        label="Output"
-      />
-    </div>
+    <picture slot="output" class="hero-out">
+      <source media="(max-width: 640px)" srcset={planNarrowSvg} width="410.4" height="260" />
+      <img class="terminal-demo plan" src={planSvg} width="696" height="206" alt="Terminal: imgen plan my-project --backend replicate prints the plan 44f2703b46e9 for project my-project. Scenes harbor (output/harbor.png) and lighthouse (output/lighthouse.png) are both marked create with 1 job each, reason: no lock entry, the scene was never built. Summary: 2 jobs to run; create 2, update 0, unchanged 0, missing 0, blocked 0, orphan 0. Estimate: time unknown, cost unknown." />
+    </picture>
   </Hero>
 
   <StatBand
@@ -107,13 +109,10 @@ const alternates = [
     lead="Run times and cloud costs come from your own measurements and price list. Anything without a matching entry stays unknown, and `--max-cost` blocks cloud jobs whose cost exceeds the limit or is unknown, before anything is sent. The price list in the repository contains example numbers and says so."
     links={[{ label: 'Estimates and budget', href: url('docs/reference/build/#estimates-and-budget') }]}
   >
-    <CodeBlock
-      code={`$ imgen plan my-project --backend replicate --prices prices.example.json --max-cost 0.01\n${captures.budget}`}
-      lang="text"
-      title="imgen plan --max-cost"
-      label="Output"
-     
-    />
+    <picture>
+      <source media="(max-width: 640px)" srcset={budgetNarrowSvg} width="410.4" height="404" />
+      <img class="terminal-demo wide" src={budgetSvg} width="981.6" height="260" alt="Terminal: imgen plan my-project --backend replicate --prices prices.example.json --max-cost 0.01 prints the plan 7c798ef1a7c7. Scenes harbor and lighthouse are both blocked: no lock entry, and the cost is unknown because there is no price for this model, so it cannot be checked against the budget of $0.01; nothing is sent. Summary: 0 jobs to run; blocked 2, all other counts 0. Estimate: time unknown, cost $0.00. Note: the prices are examples, not a provider's real prices." />
+    </picture>
   </Section>
 
   <Section
@@ -246,6 +245,12 @@ const alternates = [
     max-width: 540px;
     height: auto;
     margin: 0 auto;
+  }
+  .terminal-demo.plan {
+    max-width: 700px;
+  }
+  .terminal-demo.wide {
+    max-width: 982px;
   }
   .hero-out {
     text-align: left;

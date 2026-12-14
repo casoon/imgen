@@ -1,0 +1,28 @@
+# Plays the real output captured in start/budget.txt (see start.sh), colored by meaning only:
+# create green, update yellow, unchanged dim, blocked red; scene ids bold, paths cyan,
+# reasons and zero counts dim, "unknown" dim. Text is unchanged; only {...} markup is added.
+# 114 columns: every output line fits, nothing wraps. The output is typed in as markup because show: cannot color.
+# Built with --loop-delay 3600000: the scene opens on the finished screen and stays there (static output below the fold; no replay while reading).
+version: 1
+terminal:
+  title: imgen
+  cols: 114
+  rows: 12
+  theme: catppuccin-mocha
+  prompt: "{bold}{blue}$ {/}{/}"
+defaults:
+  speed: 12
+steps:
+  - run: imgen plan my-project --backend replicate --prices prices.example.json --max-cost 0.01
+  - output: |
+      {dim}project{/} {bold}my-project{/}  {dim}plan 7c798ef1a7c7{/}
+        {red}blocked{/}   {bold}harbor{/}  {dim}->{/} {cyan}output/harbor.png{/}
+      {dim}      no lock entry: the scene was never built{/}
+      {dim}      cost unknown (no price for this model), so it cannot be checked against the budget of $0.01; nothing is sent{/}
+        {red}blocked{/}   {bold}lighthouse{/}  {dim}->{/} {cyan}output/lighthouse.png{/}
+      {dim}      no lock entry: the scene was never built{/}
+      {dim}      cost unknown (no price for this model), so it cannot be checked against the budget of $0.01; nothing is sent{/}
+      {dim}0{/} job(s) to run; create {dim}0{/}, update {dim}0{/}, unchanged {dim}0{/}, missing {dim}0{/}, blocked {red}2{/}, orphan {dim}0{/}
+      estimate: time {dim}unknown{/}, cost $0.00
+      {dim}note: prices example-2026-12-14 are examples, not a provider's real prices{/}
+  - wait: 1000
