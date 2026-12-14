@@ -151,6 +151,8 @@ All notable changes to this project are documented in this file. The format foll
 - **Pages:** the start page presents the build system with real `plan`, `models` and budget
   output and a flow diagram, has a German version, and the site uses the current shared theme
   (0.28.0).
+- **Pages:** the start page shows the `imgen plan` and `--max-cost` outputs as colored terminal
+  scenes (castwright), with narrow variants for phones, on the English and German pages.
 - **Pages:** the footer links the matching CASOON service page.
 - **Docs:** README and docs no longer call imgen feature-complete; the status says what runs and
   that the local backend is experimental.

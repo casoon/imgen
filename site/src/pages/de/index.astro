@@ -18,6 +18,11 @@ import config from 'virtual:casoon-pages/config';
 import gallery from '../../../../examples/gallery/gallery.json';
 // Animated SVG built with castwright from site/captures/batch.terminal.yaml (see capture.sh).
 import batchSvg from '../../../captures/batch.svg?url';
+// Animated SVGs built with castwright from site/captures/start-*.terminal.yaml (the real output of start/*.txt, colored).
+import planSvg from '../../../captures/start-plan.svg?url';
+import planNarrowSvg from '../../../captures/start-plan-narrow.svg?url';
+import budgetSvg from '../../../captures/start-budget.svg?url';
+import budgetNarrowSvg from '../../../captures/start-budget-narrow.svg?url';
 import Diagram from '../../components/Diagram.astro';
 import { galleryImages } from '../../showcase';
 import { captures, commands, stats } from '../../start-page';
@@ -36,6 +41,7 @@ const alternates = [
 
 <Base lang="de" alternates={alternates}>
   <Hero
+    frame="glow-edge"
     lang="de"
     title="Bildserien, gebaut aus einem Projektmanifest."
     lead="imgen liest ein YAML-Manifest aus Assets und Szenen, plant, was erzeugt werden muss, und führt nur das aus, bei Replicate oder mit einem lokalen Modell. Jeder Kandidat bleibt erhalten, wird geprüft und ausgewählt; exportiert werden die gewählten Bilder samt Storyboard."
@@ -47,14 +53,10 @@ const alternates = [
       <Badge>Rust-CLI</Badge>
       <Badge>macOS + Linux</Badge>
     </Badges>
-    <div slot="output" class="hero-out">
-      <CodeBlock
-        code={`$ imgen plan my-project --backend replicate\n${captures.plan}`}
-        lang="text"
-        title="imgen plan"
-        label="Ausgabe"
-      />
-    </div>
+    <picture slot="output" class="hero-out">
+      <source media="(max-width: 640px)" srcset={planNarrowSvg} width="410.4" height="260" />
+      <img class="terminal-demo plan" src={planSvg} width="696" height="206" alt="Terminal: imgen plan my-project --backend replicate gibt den Plan 44f2703b46e9 für das Projekt my-project aus. Die Szenen harbor (output/harbor.png) und lighthouse (output/lighthouse.png) stehen beide auf create mit je einem Job, Begründung: no lock entry, the scene was never built. Summe: 2 job(s) to run; create 2, update 0, unchanged 0, missing 0, blocked 0, orphan 0. Schätzung: Zeit und Kosten unbekannt (unknown)." />
+    </picture>
   </Hero>
 
   <StatBand
@@ -110,13 +112,10 @@ const alternates = [
     lead="Laufzeiten und Cloud-Kosten stammen aus eigenen Messungen und der eigenen Preisliste. Ohne passenden Eintrag bleibt der Wert unbekannt, und `--max-cost` sperrt Cloud-Jobs, deren Kosten das Limit übersteigen oder unbekannt sind, bevor etwas gesendet wird. Die Preisliste im Repository enthält Beispielzahlen und sagt das selbst."
     links={[{ label: 'Schätzungen und Budget (englisch)', href: url('docs/reference/build/#estimates-and-budget') }]}
   >
-    <CodeBlock
-      code={`$ imgen plan my-project --backend replicate --prices prices.example.json --max-cost 0.01\n${captures.budget}`}
-      lang="text"
-      title="imgen plan --max-cost"
-      label="Ausgabe"
-     
-    />
+    <picture>
+      <source media="(max-width: 640px)" srcset={budgetNarrowSvg} width="410.4" height="404" />
+      <img class="terminal-demo wide" src={budgetSvg} width="981.6" height="260" alt="Terminal: imgen plan my-project --backend replicate --prices prices.example.json --max-cost 0.01 gibt den Plan 7c798ef1a7c7 aus. Die Szenen harbor und lighthouse sind beide blocked: kein Lock-Eintrag, und die Kosten sind unbekannt, weil für dieses Modell kein Preis vorliegt, sie lassen sich also nicht gegen das Budget von 0,01 US-Dollar prüfen; es wird nichts gesendet. Summe: 0 job(s) to run; blocked 2, alle anderen Zähler 0. Schätzung: Zeit unbekannt, Kosten 0,00 US-Dollar. Hinweis: Die Preise sind Beispiele, keine echten Preise eines Anbieters." />
+    </picture>
   </Section>
 
   <Section
@@ -251,6 +250,12 @@ const alternates = [
     max-width: 540px;
     height: auto;
     margin: 0 auto;
+  }
+  .terminal-demo.plan {
+    max-width: 700px;
+  }
+  .terminal-demo.wide {
+    max-width: 982px;
   }
   .hero-out {
     text-align: left;
