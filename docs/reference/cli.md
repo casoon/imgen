@@ -14,7 +14,7 @@ pages. The source is split into a few modules, see
 
 ## Usage
 
-Captured from `imgen --help` (version 0.4.2):
+Captured from `imgen --help` (version 0.4.3):
 
 ```text
 CLI tool to generate images via the Replicate API
