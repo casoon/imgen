@@ -28,6 +28,8 @@ mod batch;
 mod cli;
 #[cfg(feature = "cli")]
 mod convert;
+#[cfg(feature = "cli")]
+mod crop;
 
 /// The command line (`feature = "cli"`); only the `imgen` binary uses it.
 #[cfg(feature = "cli")]

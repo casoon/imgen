@@ -66,6 +66,7 @@ Options:
 | `--height <HEIGHT>` | `768` | Requested height in pixels. |
 | `--out <OUT>` | `output.png` | Output path in single-prompt mode. |
 | `--webp [<WEBP>]` | off; `80` without a value | Save as WebP with this quality. |
+| `--crops <PRESETS>` | – | Cut these presets/profiles out of each generated image as WebP. With `--focus`, `--crop-dir`, `--crop-name`, `--crop-pattern`, `--crop-quality`, `--crop-upscale`, `--crop-presets`; see [Crops](../../guides/crops/). |
 
 ## Subcommands
 
@@ -89,6 +90,7 @@ the build engine (see [Build engine](../build/)). `PROJECT` is a directory conta
 | `imgen approve SCENE [PROJECT] [--release] [--note TEXT]` | Approves the scene's current image, or takes the approval back. |
 | `imgen reject SCENE CANDIDATE [PROJECT] [--note TEXT]` | Rejects a candidate; it drops out of the ranking. Deletes nothing. |
 | `imgen export --out DIR [PROJECT] [--size WxH] [--format png\|webp] [--quality N] [--scene SCENE]… [--approved-only] [--json]` | Exports the selected images as `<scene>.<ext>` with `storyboard.json`; optional deterministic resize and re-encoding as derived files. Originals stay. Exit `3` when scenes were skipped. See [Export](../build/#export). |
+| `imgen crop MASTER --crops LIST [--focus F] [--crop-dir DIR] [--crop-name N] [--crop-pattern P] [--crop-quality Q] [--crop-upscale] [--crop-presets FILE]` | Cuts presets (`16x9`, `og`, `pin`, …) and profiles (`web-seo`, `linkedin`, …) out of an existing image as `{name}-{preset}.webp`. `imgen crop --list` shows all presets and profiles. See [Crops](../../guides/crops/). |
 | `imgen convert BATCH [--out FILE]` | Converts a JSON batch to a manifest, see [Prompt file format](../prompt-file/#convert-a-batch-to-a-project). |
 
 `plan`, `apply` and `generate` also take:

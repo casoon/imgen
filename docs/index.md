@@ -33,5 +33,5 @@ returns.
 - **Getting started:** [installation](getting-started/installation/),
   [API token](getting-started/api-token/) and a [quickstart](getting-started/quickstart/).
 - **Guides:** [choosing a model](guides/models/), [automatic schema detection](guides/schema-detection/),
-  [batch mode](guides/batch-mode/) and [WebP output](guides/webp/).
+  [batch mode](guides/batch-mode/), [WebP output](guides/webp/) and [crops](guides/crops/).
 - **Reference:** [CLI options](reference/cli/) and the [prompt file format](reference/prompt-file/).

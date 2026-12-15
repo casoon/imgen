@@ -80,6 +80,13 @@ fn target(i: usize, job: &PromptJob) -> Result<Target> {
             keys.join(", ")
         )));
     }
+    if job.crops.is_some() || job.focus.is_some() {
+        return Err(at(
+            "\"crops\" and \"focus\" have no place in a manifest yet; cut the crops with \
+             `imgen crop` after the build, or keep using --prompt-file"
+                .into(),
+        ));
+    }
     let out = job
         .out
         .to_str()
@@ -306,6 +313,8 @@ mod tests {
                 height: None,
                 model: None,
                 webp: None,
+                crops: None,
+                focus: None,
                 extra: Default::default(),
             },
             PromptJob {
@@ -315,6 +324,8 @@ mod tests {
                 height: None,
                 model: Some("black-forest-labs/flux-schnell".into()),
                 webp: None,
+                crops: None,
+                focus: None,
                 extra: Default::default(),
             },
         ];

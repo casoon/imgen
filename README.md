@@ -176,6 +176,37 @@ The output file always gets a `.webp` extension regardless of the `--out` value.
 
 Models that support server-side format selection (e.g. `flux-1.1-pro`) deliver the WebP directly from the API -- no local conversion needed. For all other models, imgen converts locally using the `webp` crate and replaces the original file. Works in batch mode too (via `defaults` or per-job `webp` field).
 
+### Crops (one master, many formats)
+
+Cut several formats out of one image instead of generating each one. Crops are WebP, named
+`{name}-{preset}.webp`:
+
+```bash
+# while generating: a square master plus Open Graph, Google's 16:9/4:3/1:1 and a Pinterest pin
+imgen "Fresh orange juice on a wooden table" --width 2048 --height 2048 \
+  --out img/orangensaft.png --crops web-seo,pin
+
+# from an existing image, with the focus moved up for a wide banner
+imgen crop master.png --crops 16x9,4x3,1x1,og,pin,linkedin-banner@top --crop-dir public/images
+```
+
+- **Presets:** `16x9` (1600×900), `4x3` (1600×1200), `1x1` (1200×1200), `og` (1200×630),
+  `pin` (1000×1500), plus LinkedIn, Facebook, Instagram, Google Business Profile, X and YouTube
+  formats. **Profiles** such as `web-seo`, `recipe`, `linkedin` or `social` expand to several
+  presets and go straight into `--crops`. `imgen crop --list` shows them all.
+- **Focus:** `--focus center|top|bottom|left|right|top-left|…|X:Y` (percent), or per item
+  `name@focus`.
+- **Master too small** for a preset: the crop keeps the aspect ratio at the size the master
+  allows, and imgen warns. `--crop-upscale` scales it to the exact size instead.
+- **Plan the master:** square, at least 2048×2048 px, main subject in the middle with margin, so
+  wide and tall formats can both be cut from it.
+- Own presets and profiles: `imgen.crops.yaml` (or `--crop-presets`, `$IMGEN_CROPS`,
+  `~/.imgen/crops.yaml`). Batch jobs take `crops` and `focus`.
+
+Crops are available for single images, batches and `imgen crop`; the HTTP API and MCP server
+(which work on project manifests) do not offer them yet. Details:
+[Crops](https://casoon.github.io/imgen/docs/guides/crops/).
+
 ### All options
 
 ```

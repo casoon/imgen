@@ -17,6 +17,8 @@ required `jobs` array. Anything else is rejected before a request is sent.
 | `height` | integer | no | Height in pixels. |
 | `model` | string | no | Replicate model, `owner/name`. |
 | `webp` | number | no | Save as WebP with this quality (0–100). |
+| `crops` | array or string | no | Crop presets/profiles cut from the image (`["og", "pin"]` or `"og,pin"`); `[]` turns `--crops` off for this job. See [Crops](../../guides/crops/#in-a-batch). |
+| `focus` | string | no | Focus of this job's crops (`top`, `50:30`, …). |
 
 Fields not listed here are refused: imgen stops before sending any request and names every
 unknown field (`job 2 (out/b.png): unknown field "guidance"`), so a provider parameter or a typo
@@ -32,6 +34,8 @@ Only in the object form. Same meaning as on a job.
 | `width` | integer |
 | `height` | integer |
 | `webp` | number |
+| `crops` | array or string |
+| `focus` | string |
 
 ## Precedence
 
@@ -39,7 +43,7 @@ Per job, each value is taken from the first place that sets it:
 
 1. the job itself,
 2. `defaults`,
-3. the CLI flag (`--model`, `--width`, `--height`, `--webp`),
+3. the CLI flag (`--model`, `--width`, `--height`, `--webp`, `--crops`, `--focus`),
 4. the built-in default (`black-forest-labs/flux-1.1-pro`, 1024, 768, no WebP).
 
 `--out` and the positional prompt are ignored when `--prompt-file` is given.

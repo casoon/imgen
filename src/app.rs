@@ -132,6 +132,7 @@ async fn run() -> Result<u8> {
         Some(Command::Models(args)) => return crate::models::cmd::run(args).await.map(|()| 0),
         Some(Command::Validate(args)) => return crate::project::cmd::run(args).map(|()| 0),
         Some(Command::Convert(args)) => return crate::convert::run(args).map(|()| 0),
+        Some(Command::Crop(args)) => return crate::crop::run(args).map(|()| 0),
         Some(Command::Init(args)) => return build_cmd::init(args, &mut io),
         Some(Command::Status(args)) => return build_cmd::run_status(args, &mut io),
         Some(Command::Plan(args)) => return plan_cmd(args, &mut io),
@@ -180,6 +181,8 @@ async fn run() -> Result<u8> {
 
     let jobs = build_jobs(&cli)?;
     check_unknown_fields(&jobs)?;
+    // Crop names and options are checked before anything is generated (and paid for).
+    let crops = crop_plans(&cli, &jobs)?;
 
     // Resolve all unique models upfront to avoid redundant API calls.
     let mut seen: Vec<&str> = Vec::new();
@@ -217,7 +220,12 @@ async fn run() -> Result<u8> {
 
         let req = request_for(job, &cli);
 
-        if let Err(e) = generate_image(&backend, &req, &job.out, POLL).await {
+        let saved = generate_image(&backend, &req, &job.out, POLL).await;
+        let result = match (saved, &crops[i]) {
+            (Ok(path), Some((specs, opts))) => crate::crop::apply(&path, specs, opts).map(drop),
+            (saved, _) => saved.map(drop),
+        };
+        if let Err(e) = result {
             eprintln!("Error: {}", redact(&format!("{e:#}")));
             had_error = true;
         }
@@ -230,20 +238,51 @@ async fn run() -> Result<u8> {
     Ok(0)
 }
 
+/// The crops each job asks for: the job's `crops` (an empty list turns them off), else
+/// `--crops`; the job's `focus`, else `--focus`.
+type CropPlan = Option<(Vec<crate::crop::CropSpec>, crate::crop::CropRun)>;
+
+fn crop_plans(cli: &Cli, jobs: &[crate::batch::PromptJob]) -> Result<Vec<CropPlan>> {
+    let flags = &cli.crop;
+    if flags.crops.is_empty() && jobs.iter().all(|j| j.crops.is_none()) {
+        if flags.focus.is_some() || jobs.iter().any(|j| j.focus.is_some()) {
+            bail!("a crop focus is set, but no crops are (--crops or \"crops\" in the job)");
+        }
+        return Ok(jobs.iter().map(|_| None).collect());
+    }
+    if flags.crop_name.is_some() && jobs.len() > 1 {
+        bail!("--crop-name only works for a single image; a batch names crops after each output");
+    }
+    let registry = crate::crop::Registry::load(flags.crop_presets.as_deref())?;
+    jobs.iter()
+        .enumerate()
+        .map(|(i, job)| {
+            let items = job.crops.as_ref().unwrap_or(&flags.crops);
+            if items.is_empty() {
+                return Ok(None);
+            }
+            let plan = registry
+                .resolve(items)
+                .and_then(|specs| Ok((specs, flags.run_options(job.focus.as_deref())?)))
+                .with_context(|| format!("job {} ({})", i + 1, job.out.display()))?;
+            Ok(Some(plan))
+        })
+        .collect()
+}
+
 async fn generate_image<B: ImageBackend>(
     backend: &B,
     req: &GenerationRequest,
     out: &std::path::Path,
     poll: PollOptions,
-) -> Result<()> {
+) -> Result<std::path::PathBuf> {
     let caps = backend.capabilities(&req.model).await?;
     let result = run_job_with_consent(backend, req, &caps, poll, CONSENT).await?;
     let webp_quality = match req.output_format {
         OutputFormat::Webp { quality } => Some(quality),
         OutputFormat::Png => None,
     };
-    crate::output::save_image(&result.bytes, out, webp_quality, caps.native_output_format)?;
-    Ok(())
+    crate::output::save_image(&result.bytes, out, webp_quality, caps.native_output_format)
 }
 
 #[cfg(test)]
@@ -281,6 +320,53 @@ mod tests {
         assert_eq!(sent.len(), jobs.len());
         assert_eq!(sent[1].width, 1920);
         assert_eq!(sent[2].model, "black-forest-labs/flux-schnell");
+    }
+
+    /// Crops are resolved per job before anything is generated: the job's list wins, an empty
+    /// list turns them off, and a typo fails the whole run up front.
+    #[test]
+    fn crop_plans_are_checked_before_generation() {
+        let dir = TempDir::new();
+        let batch = dir.path().join("b.json");
+        std::fs::write(
+            &batch,
+            r#"[{"prompt":"a","out":"a.png"},
+                {"prompt":"b","out":"b.png","crops":"pin","focus":"top"},
+                {"prompt":"c","out":"c.png","crops":[]}]"#,
+        )
+        .unwrap();
+        let file = batch.to_str().unwrap();
+        let plans_for = |extra: &[&str]| {
+            let mut args = vec!["imgen", "--prompt-file", file];
+            args.extend_from_slice(extra);
+            let cli = Cli::parse_from(args);
+            crop_plans(&cli, &build_jobs(&cli).unwrap())
+        };
+
+        let plans = plans_for(&["--crops", "web-seo", "--crop-presets", "/dev/null"]).unwrap();
+        let names = |i: usize| -> Vec<String> {
+            plans[i].as_ref().map_or(vec![], |(s, _)| {
+                s.iter().map(|s| s.preset.name.clone()).collect()
+            })
+        };
+        assert_eq!(names(0), ["og", "16x9", "4x3", "1x1"]);
+        assert_eq!(names(1), ["pin"]);
+        assert_eq!(plans[1].as_ref().unwrap().1.focus.y, 0.0);
+        assert!(plans[2].is_none());
+
+        let e = plans_for(&["--crops", "og,typo", "--crop-presets", "/dev/null"]).unwrap_err();
+        assert!(format!("{e:#}").contains("typo"), "{e:#}");
+        let e = plans_for(&["--crops", "og", "--crop-name", "x"]).unwrap_err();
+        assert!(e.to_string().contains("single image"), "{e}");
+
+        let cli = Cli::parse_from(["imgen", "x", "--focus", "top"]);
+        let e = crop_plans(&cli, &build_jobs(&cli).unwrap()).unwrap_err();
+        assert!(e.to_string().contains("no crops"), "{e}");
+        let cli = Cli::parse_from(["imgen", "x"]);
+        assert_eq!(
+            crop_plans(&cli, &build_jobs(&cli).unwrap()).unwrap(),
+            [None]
+        );
     }
 
     // ---- the local backend through the CLI (RTE-001), against the fake worker engine ----
