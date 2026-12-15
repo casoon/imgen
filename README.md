@@ -3,8 +3,8 @@
 CLI tool to generate images via the [Replicate API](https://replicate.com/). Works with any image generation model on Replicate.
 
 **Status:** in active development. Single prompts, JSON batches and projects run against the
-Replicate API; the local backend (MFLUX on Apple Silicon) is experimental and has not yet been run
-on real hardware.
+Replicate API; the local backend is experimental: MFLUX on Apple Silicon has run with FLUX.2 klein 4B,
+the diffusers engine for NVIDIA has not yet run on real hardware.
 
 **Website and documentation:** [casoon.github.io/imgen](https://casoon.github.io/imgen/)
 

@@ -1,0 +1,409 @@
+{
+  "lock_version": 1,
+  "project": "imgen-demos",
+  "scenes": {
+    "city": {
+      "fingerprint": "a40d62b42602b4d9f2a3220ff0c5f7c3793f7b2d697d8009010f58cde03e2b24",
+      "approved": false,
+      "candidates": [
+        {
+          "index": 0,
+          "take": 0,
+          "sha256": "367b10555a6aaf7ef4fef72e68b52f329bbb5b22f949f715cb80bf630e98c634",
+          "bytes": 1143070
+        }
+      ],
+      "output": {
+        "path": "output/city.png",
+        "check": {
+          "format": "png",
+          "width": 1024,
+          "height": 576,
+          "bytes": 1143070,
+          "sha256": "367b10555a6aaf7ef4fef72e68b52f329bbb5b22f949f715cb80bf630e98c634"
+        }
+      },
+      "inputs": {
+        "model": {
+          "id": "mflux-community/flux2-klein-4b-mflux-q8",
+          "revision": "755dc213d6767d4a4eae9291dd3f6e829454177e",
+          "backend": "local-worker",
+          "quantization": "q8"
+        },
+        "backend": {
+          "name": "local-worker",
+          "version": "local-worker/1"
+        },
+        "request": {
+          "prompt": "A narrow street in a rainy city at night, neon reflections on wet cobblestones, cinematic photograph",
+          "width": 1024,
+          "height": 576,
+          "output_format": "png",
+          "quality": null
+        },
+        "params": {
+          "seed": 987951708,
+          "steps": 4
+        },
+        "references": []
+      },
+      "provenance": {
+        "assets": [],
+        "model": {
+          "backend": "local-worker",
+          "commercial_use": "allowed",
+          "id": "mflux-community/flux2-klein-4b-mflux-q8",
+          "license": "Apache-2.0",
+          "license_url": "https://www.apache.org/licenses/LICENSE-2.0",
+          "quantization": "q8",
+          "restrictions": null,
+          "revision": "755dc213d6767d4a4eae9291dd3f6e829454177e",
+          "source": "https://huggingface.co/mflux-community/flux2-klein-4b-mflux-q8/resolve/755dc213d6767d4a4eae9291dd3f6e829454177e"
+        },
+        "project": "imgen-demos",
+        "scene": "city",
+        "schema_version": 1
+      }
+    },
+    "fox": {
+      "fingerprint": "93c743f5a818202f8611e66762e83c0e30f98366c2bb2c90d5a359e2372a4677",
+      "approved": false,
+      "candidates": [
+        {
+          "index": 0,
+          "take": 0,
+          "sha256": "6bfd81571f54ca338bc0adaf436eef6875d5bd37d7bc16c2a49c85c741963fe8",
+          "bytes": 936577
+        }
+      ],
+      "output": {
+        "path": "output/fox.png",
+        "check": {
+          "format": "png",
+          "width": 1024,
+          "height": 576,
+          "bytes": 936577,
+          "sha256": "6bfd81571f54ca338bc0adaf436eef6875d5bd37d7bc16c2a49c85c741963fe8"
+        }
+      },
+      "inputs": {
+        "model": {
+          "id": "mflux-community/flux2-klein-4b-mflux-q8",
+          "revision": "755dc213d6767d4a4eae9291dd3f6e829454177e",
+          "backend": "local-worker",
+          "quantization": "q8"
+        },
+        "backend": {
+          "name": "local-worker",
+          "version": "local-worker/1"
+        },
+        "request": {
+          "prompt": "A red fox sitting in fresh snow in a birch forest, morning light, wildlife photography",
+          "width": 1024,
+          "height": 576,
+          "output_format": "png",
+          "quality": null
+        },
+        "params": {
+          "seed": 3036313515,
+          "steps": 4
+        },
+        "references": []
+      },
+      "provenance": {
+        "assets": [],
+        "model": {
+          "backend": "local-worker",
+          "commercial_use": "allowed",
+          "id": "mflux-community/flux2-klein-4b-mflux-q8",
+          "license": "Apache-2.0",
+          "license_url": "https://www.apache.org/licenses/LICENSE-2.0",
+          "quantization": "q8",
+          "restrictions": null,
+          "revision": "755dc213d6767d4a4eae9291dd3f6e829454177e",
+          "source": "https://huggingface.co/mflux-community/flux2-klein-4b-mflux-q8/resolve/755dc213d6767d4a4eae9291dd3f6e829454177e"
+        },
+        "project": "imgen-demos",
+        "scene": "fox",
+        "schema_version": 1
+      }
+    },
+    "fox-summer": {
+      "fingerprint": "d13763fe2abd302508d0793ad467064c69d114f5be44f3d795811fecb94b0fb0",
+      "approved": false,
+      "candidates": [
+        {
+          "index": 0,
+          "take": 0,
+          "sha256": "c31d241152d23502ebaf2e142750ef12b8a72b83b249f7f9bafba41cb07919bb",
+          "bytes": 1079183
+        }
+      ],
+      "output": {
+        "path": "output/fox-summer.png",
+        "check": {
+          "format": "png",
+          "width": 1024,
+          "height": 576,
+          "bytes": 1079183,
+          "sha256": "c31d241152d23502ebaf2e142750ef12b8a72b83b249f7f9bafba41cb07919bb"
+        }
+      },
+      "inputs": {
+        "model": {
+          "id": "mflux-community/flux2-klein-4b-mflux-q8",
+          "revision": "755dc213d6767d4a4eae9291dd3f6e829454177e",
+          "backend": "local-worker",
+          "quantization": "q8"
+        },
+        "backend": {
+          "name": "local-worker",
+          "version": "local-worker/1"
+        },
+        "request": {
+          "prompt": "The same red fox lying in tall summer grass with poppies, warm evening light",
+          "width": 1024,
+          "height": 576,
+          "output_format": "png",
+          "quality": null
+        },
+        "params": {
+          "seed": 1140781788,
+          "steps": 4
+        },
+        "references": [
+          {
+            "index": 0,
+            "asset": "fox",
+            "role": "figure",
+            "variant": null,
+            "media_type": "image/webp",
+            "sha256": "d9c42a3084b4140ae2c3a1c859456e65d839738cbe90f348f8c6e753eaaf86fd"
+          }
+        ]
+      },
+      "provenance": {
+        "assets": [
+          {
+            "author": null,
+            "commercial_use": "allowed",
+            "created": null,
+            "id": "fox",
+            "kind": "figure",
+            "license": "CC0-1.0",
+            "references": [
+              "fox.webp"
+            ],
+            "restrictions": null,
+            "revision": null,
+            "source": null,
+            "variant": null
+          }
+        ],
+        "model": {
+          "backend": "local-worker",
+          "commercial_use": "allowed",
+          "id": "mflux-community/flux2-klein-4b-mflux-q8",
+          "license": "Apache-2.0",
+          "license_url": "https://www.apache.org/licenses/LICENSE-2.0",
+          "quantization": "q8",
+          "restrictions": null,
+          "revision": "755dc213d6767d4a4eae9291dd3f6e829454177e",
+          "source": "https://huggingface.co/mflux-community/flux2-klein-4b-mflux-q8/resolve/755dc213d6767d4a4eae9291dd3f6e829454177e"
+        },
+        "project": "imgen-demos",
+        "scene": "fox-summer",
+        "schema_version": 1
+      }
+    },
+    "harbor": {
+      "fingerprint": "98b38bb5dc26084dee7050480f68075f3b4b3e593646a21497f9024719573fb7",
+      "approved": false,
+      "candidates": [
+        {
+          "index": 0,
+          "take": 0,
+          "sha256": "e87178f4b5c4d0713e8bcb0e53b94cd592e8690ff82687d465a40cda922b45e8",
+          "bytes": 1070847
+        }
+      ],
+      "output": {
+        "path": "output/harbor.png",
+        "check": {
+          "format": "png",
+          "width": 1024,
+          "height": 576,
+          "bytes": 1070847,
+          "sha256": "e87178f4b5c4d0713e8bcb0e53b94cd592e8690ff82687d465a40cda922b45e8"
+        }
+      },
+      "inputs": {
+        "model": {
+          "id": "mflux-community/flux2-klein-4b-mflux-q8",
+          "revision": "755dc213d6767d4a4eae9291dd3f6e829454177e",
+          "backend": "local-worker",
+          "quantization": "q8"
+        },
+        "backend": {
+          "name": "local-worker",
+          "version": "local-worker/1"
+        },
+        "request": {
+          "prompt": "Soft watercolor illustration with muted colors and visible paper texture: a small harbor town at dawn, fishing boats at the pier, gulls over the water",
+          "width": 1024,
+          "height": 576,
+          "output_format": "png",
+          "quality": null
+        },
+        "params": {
+          "seed": 2145624998,
+          "steps": 4
+        },
+        "references": []
+      },
+      "provenance": {
+        "assets": [],
+        "model": {
+          "backend": "local-worker",
+          "commercial_use": "allowed",
+          "id": "mflux-community/flux2-klein-4b-mflux-q8",
+          "license": "Apache-2.0",
+          "license_url": "https://www.apache.org/licenses/LICENSE-2.0",
+          "quantization": "q8",
+          "restrictions": null,
+          "revision": "755dc213d6767d4a4eae9291dd3f6e829454177e",
+          "source": "https://huggingface.co/mflux-community/flux2-klein-4b-mflux-q8/resolve/755dc213d6767d4a4eae9291dd3f6e829454177e"
+        },
+        "project": "imgen-demos",
+        "scene": "harbor",
+        "schema_version": 1
+      }
+    },
+    "lighthouse": {
+      "fingerprint": "95370cffaf48c51da9a22361b116a8798a663f0a087f1d9539b56e242a47f94b",
+      "approved": false,
+      "candidates": [
+        {
+          "index": 0,
+          "take": 0,
+          "sha256": "d0fa58a4c85acbbd2de026d229b19cfc4e03c8c1f1224eff53f9602159217ea0",
+          "bytes": 1069792
+        }
+      ],
+      "output": {
+        "path": "output/lighthouse.png",
+        "check": {
+          "format": "png",
+          "width": 1024,
+          "height": 576,
+          "bytes": 1069792,
+          "sha256": "d0fa58a4c85acbbd2de026d229b19cfc4e03c8c1f1224eff53f9602159217ea0"
+        }
+      },
+      "inputs": {
+        "model": {
+          "id": "mflux-community/flux2-klein-4b-mflux-q8",
+          "revision": "755dc213d6767d4a4eae9291dd3f6e829454177e",
+          "backend": "local-worker",
+          "quantization": "q8"
+        },
+        "backend": {
+          "name": "local-worker",
+          "version": "local-worker/1"
+        },
+        "request": {
+          "prompt": "Soft watercolor illustration with muted colors and visible paper texture: a lighthouse on a cliff in a storm, waves breaking against the rocks",
+          "width": 1024,
+          "height": 576,
+          "output_format": "png",
+          "quality": null
+        },
+        "params": {
+          "seed": 924927346,
+          "steps": 4
+        },
+        "references": []
+      },
+      "provenance": {
+        "assets": [],
+        "model": {
+          "backend": "local-worker",
+          "commercial_use": "allowed",
+          "id": "mflux-community/flux2-klein-4b-mflux-q8",
+          "license": "Apache-2.0",
+          "license_url": "https://www.apache.org/licenses/LICENSE-2.0",
+          "quantization": "q8",
+          "restrictions": null,
+          "revision": "755dc213d6767d4a4eae9291dd3f6e829454177e",
+          "source": "https://huggingface.co/mflux-community/flux2-klein-4b-mflux-q8/resolve/755dc213d6767d4a4eae9291dd3f6e829454177e"
+        },
+        "project": "imgen-demos",
+        "scene": "lighthouse",
+        "schema_version": 1
+      }
+    },
+    "workshop": {
+      "fingerprint": "2987808fceb5cff0bc88502068850c3fd8993759e138631f38da85049cccb0f8",
+      "approved": false,
+      "candidates": [
+        {
+          "index": 0,
+          "take": 0,
+          "sha256": "861b61e853fe50f26cb9799d2513c283a769bef196642feca1efd8fd17966903",
+          "bytes": 904406
+        }
+      ],
+      "output": {
+        "path": "output/workshop.png",
+        "check": {
+          "format": "png",
+          "width": 1024,
+          "height": 576,
+          "bytes": 904406,
+          "sha256": "861b61e853fe50f26cb9799d2513c283a769bef196642feca1efd8fd17966903"
+        }
+      },
+      "inputs": {
+        "model": {
+          "id": "mflux-community/flux2-klein-4b-mflux-q8",
+          "revision": "755dc213d6767d4a4eae9291dd3f6e829454177e",
+          "backend": "local-worker",
+          "quantization": "q8"
+        },
+        "backend": {
+          "name": "local-worker",
+          "version": "local-worker/1"
+        },
+        "request": {
+          "prompt": "A cluttered clockmaker's workshop, brass gears on a wooden bench, warm lamp light, photographic, shallow depth of field",
+          "width": 1024,
+          "height": 576,
+          "output_format": "png",
+          "quality": null
+        },
+        "params": {
+          "seed": 3904029178,
+          "steps": 4
+        },
+        "references": []
+      },
+      "provenance": {
+        "assets": [],
+        "model": {
+          "backend": "local-worker",
+          "commercial_use": "allowed",
+          "id": "mflux-community/flux2-klein-4b-mflux-q8",
+          "license": "Apache-2.0",
+          "license_url": "https://www.apache.org/licenses/LICENSE-2.0",
+          "quantization": "q8",
+          "restrictions": null,
+          "revision": "755dc213d6767d4a4eae9291dd3f6e829454177e",
+          "source": "https://huggingface.co/mflux-community/flux2-klein-4b-mflux-q8/resolve/755dc213d6767d4a4eae9291dd3f6e829454177e"
+        },
+        "project": "imgen-demos",
+        "scene": "workshop",
+        "schema_version": 1
+      }
+    }
+  }
+}

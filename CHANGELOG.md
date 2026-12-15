@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- **Examples:** `examples/local-gallery`, a six-scene project built on a Mac with `--backend local` and FLUX.2 klein 4B (q8), including a scene with a reference image; the images are on the start page and in the [showcase](https://casoon.github.io/imgen/showcase/).
+
+### Fixed
+
+- **Local backend:** a scene with reference images now builds when the project is given as a relative path (`imgen apply examples/local-gallery --backend local`); the worker could not find the reference before.
+
 ## [0.4.1] - 2026-12-15
 
 ### Fixed

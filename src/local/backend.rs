@@ -279,11 +279,14 @@ impl Inner {
             }
         }
 
-        let refs: Vec<String> = req
+        // The worker runs in the project directory, so a path relative to this process (the
+        // project given as a relative path) would point elsewhere there.
+        let refs = req
             .references
             .iter()
-            .map(|p| p.to_string_lossy().into_owned())
-            .collect();
+            .map(|p| std::path::absolute(p).map(|a| a.to_string_lossy().into_owned()))
+            .collect::<std::io::Result<Vec<String>>>()
+            .map_err(|e| BackendError::Transport(e.to_string()))?;
         let slot = st.slot.as_mut().expect("worker is up");
         let res = slot.worker.generate(
             &job_id,
@@ -542,6 +545,20 @@ mod tests {
         let s = b.stats();
         assert_eq!((s.spawns, s.load_requests, s.model_switches), (1, 1, 0));
         assert_eq!(b.worker_info().unwrap().engine, "fake");
+        b.shutdown();
+    }
+
+    #[tokio::test]
+    async fn relative_reference_is_found_by_the_worker_in_another_directory() {
+        need_python!();
+        let dir = TempDir::new();
+        let b = backend(&dir, &[]);
+        // Relative to this process, not to the worker's directory.
+        let mut r = req("fixture/a", "with a reference");
+        r.references = vec![PathBuf::from("examples/local-gallery/fox.webp")];
+        assert!(r.references[0].is_file());
+        let png = run(&b, &r).await.unwrap();
+        assert!(png.starts_with(b"\x89PNG"));
         b.shutdown();
     }
 

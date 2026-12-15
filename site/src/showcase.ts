@@ -2,6 +2,7 @@ import { ansiToHtml } from '@casoon/pages-theme/ansi';
 import type { ShowcaseExample } from '@casoon/pages-theme/showcase';
 import type { ImageMetadata } from 'astro';
 import gallery from '../../examples/gallery/gallery.json';
+import localGallery from '../../examples/local-gallery/gallery.json';
 
 // Captured from the current binary by examples/capture.sh. Every case stops before the first
 // API request, so no token and no paid generation is needed to regenerate them.
@@ -98,4 +99,27 @@ const galleryExamples: ShowcaseExample[] = gallery.images.map((img) => {
   };
 });
 
-export const examples: ShowcaseExample[] = [...cliExamples, ...galleryExamples];
+// Local gallery: generated on a Mac with the local backend; see examples/local-gallery/gallery.json.
+export const localGalleryImages = import.meta.glob<ImageMetadata>('../../examples/local-gallery/*.webp', {
+  import: 'default',
+  eager: true,
+});
+
+const localGalleryExamples: ShowcaseExample[] = localGallery.images.map((img) => {
+  const image = localGalleryImages[`../../examples/local-gallery/${img.file}`];
+  const reference = 'reference' in img ? ` It uses the image of the scene fox as reference (asset fox).` : '';
+  return {
+    slug: `local-${img.scene}`,
+    title: `Local: ${img.title}`,
+    file: `examples/local-gallery/${img.file}`,
+    tags: ['local', 'mflux', 'flux2-klein-4b-q8'],
+    description: `Scene ${img.scene} of examples/local-gallery/imgen.yaml, generated on a Mac with --backend local (MFLUX, ${localGallery.model}, 1024×576, 4 steps); nothing was sent to a cloud service.${reference} Prompt: ${img.prompt}`,
+    input: { code: localGallery.command, lang: 'shell' },
+    output: {
+      html: `<img src="${image?.src}" width="${image?.width}" height="${image?.height}" alt="${escapeAttr(img.alt)}" loading="lazy" decoding="async" style="display:block;width:100%;height:auto;border-radius:8px">`,
+      kind: 'panel',
+    },
+  };
+});
+
+export const examples: ShowcaseExample[] = [...cliExamples, ...localGalleryExamples, ...galleryExamples];
