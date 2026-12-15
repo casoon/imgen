@@ -200,8 +200,17 @@ const alternates = [
       src={batchSvg}
       width="410.4"
       height="404"
-      alt="Terminal: imgen --version prints imgen 0.4.3. cat jobs.json shows a prompt file with two jobs, the second without an out field. With a placeholder token exported, imgen --prompt-file jobs.json stops with Failed to parse prompt file jobs.json, caused by missing field out, before any API request. echo $? prints 1."
+      alt="Terminal: imgen --version prints imgen 0.5.0. cat jobs.json shows a prompt file with two jobs, the second without an out field. With a placeholder token exported, imgen --prompt-file jobs.json stops with Failed to parse prompt file jobs.json, caused by missing field out, before any API request. echo $? prints 1."
     />
+  </Split>
+
+  <Split
+    title="One master, many formats"
+    lead="`--crops` cuts several formats out of each generated image, and `imgen crop` does the same for an existing one. Built-in presets cover web and SEO (16:9, 4:3, 1:1, Open Graph, Pinterest) and the usual platform sizes; profiles such as `web-seo` or `linkedin` name a whole set. The focus point decides which part of the image stays; own presets go into `imgen.crops.yaml`."
+    reverse
+    links={[{ label: 'Crops', href: url('docs/guides/crops/') }]}
+  >
+    <CodeBlock code={commands.crops} lang="shell" title="terminal" label="Shell" wrap />
   </Split>
 
   <Section

@@ -58,11 +58,15 @@ imgen serve --project my-project   # HTTP API on 127.0.0.1:8750
 imgen mcp --project my-project     # MCP tools over stdio`,
   batch: `imgen "A sunset over the ocean" --out sunset.png
 imgen --prompt-file prompts.json`,
+  crops: `imgen "Fresh orange juice on a kitchen table" \\
+  --out img/orangensaft.png --crops web-seo,pin
+imgen crop master.png --crops 16x9,1x1,og,linkedin-banner@top
+imgen crop --list`,
 };
 
 export const stats = {
   projectCommands: '12',
   mcpTools: '5',
   exitCodes: '4',
-  releaseTargets: '4',
+  releaseTargets: '6',
 };
