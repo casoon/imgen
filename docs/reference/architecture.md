@@ -12,7 +12,7 @@ change.
 
 | Area | State |
 | --- | --- |
-| Binary | `imgen`, Rust edition 2021, version 0.4.2 |
+| Binary | `imgen`, Rust edition 2021, version 0.4.3 |
 | License | MIT, see `LICENSE` |
 | Provider | Replicate REST API only, token from `REPLICATE_API_TOKEN` |
 | CLI | one positional prompt plus `--prompt-file`, `--model`, `--width`, `--height`, `--out`, `--webp`; see the [CLI reference](../cli/) |
