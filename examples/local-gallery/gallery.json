@@ -1,0 +1,50 @@
+{
+  "note": "Generated locally with imgen on a Mac (M4 Pro, 48 GB) through MFLUX 0.24.0, with mflux-community/flux2-klein-4b-mflux-q8 at 1024x576 and 4 steps (December 2026). Nothing was sent to a cloud service. The scene fox-summer uses the fox image as reference. The PNG output was converted to WebP (cwebp -q 80) for the site. Seeds follow the per_scene rule, so a new build of the same project gives the same images on the same software.",
+  "model": "mflux-community/flux2-klein-4b-mflux-q8",
+  "command": "imgen apply examples/local-gallery --backend local --engine mflux \\\n  --worker worker/imgen_worker.py --catalog catalogs/local.catalog.json \\\n  --engine-params catalogs/mflux.engine-params.json",
+  "images": [
+    {
+      "file": "harbor.webp",
+      "scene": "harbor",
+      "title": "Harbor at dawn",
+      "alt": "Watercolour illustration of a small harbor town at dawn: fishing boats at a stone pier, houses along the quay, gulls over calm water, on textured paper with soft edges.",
+      "prompt": "Soft watercolor illustration with muted colors and visible paper texture: a small harbor town at dawn, fishing boats at the pier, gulls over the water"
+    },
+    {
+      "file": "lighthouse.webp",
+      "scene": "lighthouse",
+      "title": "Lighthouse in a storm",
+      "alt": "Watercolour illustration of a white lighthouse on a rocky, grassy island under grey storm clouds, with waves breaking white against the rocks.",
+      "prompt": "Soft watercolor illustration with muted colors and visible paper texture: a lighthouse on a cliff in a storm, waves breaking against the rocks"
+    },
+    {
+      "file": "workshop.webp",
+      "scene": "workshop",
+      "title": "Clockmaker's workshop",
+      "alt": "Photograph-like image of a wooden workbench covered with brass gears and tools under a warm desk lamp, the background out of focus.",
+      "prompt": "A cluttered clockmaker's workshop, brass gears on a wooden bench, warm lamp light, photographic, shallow depth of field"
+    },
+    {
+      "file": "fox.webp",
+      "scene": "fox",
+      "title": "Fox in the snow",
+      "alt": "Photograph-like image of a red fox sitting in deep snow between birch trunks in low morning sun.",
+      "prompt": "A red fox sitting in fresh snow in a birch forest, morning light, wildlife photography"
+    },
+    {
+      "file": "city.webp",
+      "scene": "city",
+      "title": "Rainy street at night",
+      "alt": "Photograph-like image of a narrow wet cobblestone street at night in the rain, green, red and blue neon signs reflected on the stones.",
+      "prompt": "A narrow street in a rainy city at night, neon reflections on wet cobblestones, cinematic photograph"
+    },
+    {
+      "file": "fox-summer.webp",
+      "scene": "fox-summer",
+      "title": "The same fox in summer",
+      "alt": "Photograph-like image of a red fox lying in tall green grass among red poppies in warm evening light; generated with the snow fox image as reference.",
+      "prompt": "The same red fox lying in tall summer grass with poppies, warm evening light",
+      "reference": "fox.webp"
+    }
+  ]
+}

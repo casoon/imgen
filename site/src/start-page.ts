@@ -41,7 +41,12 @@ imgen apply my-project --backend replicate`,
   review: `imgen review my-project
 imgen select harbor ab12cd34 my-project --approve
 imgen export my-project --out dist --size 1920x1080`,
-  local: `imgen apply my-project --backend local --worker worker/imgen_worker.py`,
+  local: `imgen models --catalog catalogs/local.catalog.json \\
+  pull mflux-community/flux2-klein-4b-mflux-q8
+imgen apply examples/local-gallery --backend local \\
+  --worker worker/imgen_worker.py \\
+  --catalog catalogs/local.catalog.json \\
+  --engine-params catalogs/mflux.engine-params.json`,
   frontEnds: `cargo install --git https://github.com/casoon/imgen --features http-api,mcp
 imgen serve --project my-project   # HTTP API on 127.0.0.1:8750
 imgen mcp --project my-project     # MCP tools over stdio`,

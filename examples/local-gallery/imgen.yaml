@@ -1,0 +1,58 @@
+# Demo project: local generation with FLUX.2 klein 4B (q8) through MFLUX on a Mac.
+# The committed images are WebP copies of the PNG output; see gallery.json.
+# Build from the imgen checkout (output goes to examples/local-gallery/output):
+#   imgen apply examples/local-gallery --backend local --engine mflux \
+#     --worker worker/imgen_worker.py --catalog catalogs/local.catalog.json \
+#     --engine-params catalogs/mflux.engine-params.json
+schema_version: 1
+
+project:
+  id: imgen-demos
+  default_profile: local
+
+defaults:
+  steps: 4
+  seed: { rule: per_scene }
+
+profiles:
+  - id: local
+    model: mflux-community/flux2-klein-4b-mflux-q8
+    width: 1024
+    height: 576
+    variants: 1
+
+assets:
+  - id: fox
+    kind: figure
+    description: The red fox from the scene `fox`
+    references:
+      - path: fox.webp   # the committed output of the scene fox
+    rights: { license: CC0-1.0, commercial_use: allowed }
+
+scenes:
+  - id: harbor
+    prompt: >-
+      Soft watercolor illustration with muted colors and visible paper texture:
+      a small harbor town at dawn, fishing boats at the pier, gulls over the water
+  - id: lighthouse
+    prompt: >-
+      Soft watercolor illustration with muted colors and visible paper texture:
+      a lighthouse on a cliff in a storm, waves breaking against the rocks
+  - id: workshop
+    prompt: >-
+      A cluttered clockmaker's workshop, brass gears on a wooden bench, warm lamp light,
+      photographic, shallow depth of field
+  - id: fox
+    prompt: A red fox sitting in fresh snow in a birch forest, morning light, wildlife photography
+  - id: city
+    prompt: >-
+      A narrow street in a rainy city at night, neon reflections on wet cobblestones,
+      cinematic photograph
+    aspect_ratio: "16:9"
+
+  - id: fox-summer
+    prompt: The same red fox lying in tall summer grass with poppies, warm evening light
+    assets: [fox]
+
+outputs:
+  - { id: images, dir: output, format: png }
