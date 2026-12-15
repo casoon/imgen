@@ -193,8 +193,10 @@ impl LocalArgs {
     /// The local backend for the project in `root`. Creating it starts no process; the worker
     /// starts with the first job. Planning does not need a worker (`for_jobs` is `false`).
     pub fn backend(&self, root: &Path, catalog: &Catalog, for_jobs: bool) -> Result<LocalBackend> {
+        // The worker runs in the project directory, so relative paths given on the command line
+        // are resolved against the current directory first.
         let script = match self.worker.clone().or_else(|| env_path("IMGEN_WORKER")) {
-            Some(s) => s,
+            Some(s) => std::path::absolute(&s)?,
             None if for_jobs => {
                 bail!("--backend local needs a worker: pass --worker FILE or set IMGEN_WORKER")
             }
@@ -205,6 +207,12 @@ impl LocalArgs {
             .clone()
             .or_else(|| env_path("IMGEN_PYTHON"))
             .unwrap_or_else(|| PathBuf::from("python3"));
+        // A bare name like `python3` is looked up on PATH; a relative path is not.
+        let python = if python.components().count() > 1 {
+            std::path::absolute(&python)?
+        } else {
+            python
+        };
         let spec = WorkerSpec {
             program: python,
             args: vec![

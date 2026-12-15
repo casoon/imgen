@@ -165,19 +165,26 @@ class MfluxEngine:
                 pass
         self.model = None
         self.load_count = 0
-        self._impl = None
+        self._spec = None
+        self._impls = {}
 
     def load(self, model, revision, path, params):
         if not self.available:
             raise EngineError("engine_missing", "the mflux package is not installed")
         params = params or {}
         cls_ref = params.get("class")  # "mflux.models.<family>:<ClassName>"
+        edit_ref = params.get("edit_class")  # optional class for jobs with reference images
         cfg_name = params.get("model_config")  # name of a ModelConfig classmethod
         if not isinstance(cls_ref, str) or not isinstance(cfg_name, str):
             raise EngineError("bad_params", "params need `class` and `model_config`")
-        module_name, _, cls_name = cls_ref.partition(":")
-        if not module_name.startswith("mflux.") or not ID_RE.match(cls_name):
-            raise EngineError("bad_params", "`class` must be mflux.<module>:<Class>")
+        if edit_ref is not None and not isinstance(edit_ref, str):
+            raise EngineError("bad_params", "`edit_class` must be mflux.<module>:<Class>")
+        for ref in (cls_ref, edit_ref):
+            if ref is None:
+                continue
+            module_name, _, cls_name = ref.partition(":")
+            if not module_name.startswith("mflux.") or not ID_RE.match(cls_name):
+                raise EngineError("bad_params", "`class` must be mflux.<module>:<Class>")
         if not ID_RE.match(cfg_name):
             raise EngineError("bad_params", "`model_config` must be a plain name")
         kwargs = dict(params.get("kwargs") or {})
@@ -185,12 +192,25 @@ class MfluxEngine:
         if path_kwarg and path:
             kwargs[path_kwarg] = path
         t = time.monotonic()
-        cls = getattr(importlib.import_module(module_name), cls_name)
         model_config_cls = importlib.import_module("mflux.models.common.config").ModelConfig
-        self._impl = cls(model_config=getattr(model_config_cls, cfg_name)(), **kwargs)
+        self._spec = (cls_ref, edit_ref, getattr(model_config_cls, cfg_name), kwargs)
+        self._impls = {}
+        self._get_impl(edit=False)
         self.model = model
         self.load_count += 1
         return time.monotonic() - t
+
+    def _get_impl(self, edit):
+        """The text-to-image class, or with references the `edit_class` (MFLUX splits some
+        families, e.g. FLUX.2 klein, into one class per mode). Only one is kept in memory."""
+        cls_ref, edit_ref, config, kwargs = self._spec
+        ref = edit_ref if edit and edit_ref else cls_ref
+        if ref not in self._impls:
+            self._impls.clear()
+            module_name, _, cls_name = ref.partition(":")
+            cls = getattr(importlib.import_module(module_name), cls_name)
+            self._impls[ref] = cls(model_config=config(), **kwargs)
+        return self._impls[ref]
 
     def generate(self, req):
         out = req["output"]
@@ -204,12 +224,13 @@ class MfluxEngine:
             kwargs["num_inference_steps"] = req["steps"]
         if req["references"]:
             kwargs["image_paths"] = req["references"]
-        image = self._impl.generate_image(**kwargs)
+        image = self._get_impl(edit=bool(req["references"])).generate_image(**kwargs)
         image.save(tmp_path(out))
         os.replace(tmp_path(out), out)
 
     def close(self):
-        self._impl = None
+        self._impls = {}
+        self._spec = None
         self.model = None
 
 

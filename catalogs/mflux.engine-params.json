@@ -1,18 +1,21 @@
 {
   "black-forest-labs/FLUX.2-klein-4B": {
-    "class": "mflux.models.flux2.variants:Flux2KleinEdit",
+    "class": "mflux.models.flux2.variants:Flux2Klein",
+    "edit_class": "mflux.models.flux2.variants:Flux2KleinEdit",
     "model_config": "flux2_klein_4b",
     "kwargs": {},
     "path_kwarg": "model_path"
   },
   "mflux-community/flux2-klein-4b-mflux-q8": {
-    "class": "mflux.models.flux2.variants:Flux2KleinEdit",
+    "class": "mflux.models.flux2.variants:Flux2Klein",
+    "edit_class": "mflux.models.flux2.variants:Flux2KleinEdit",
     "model_config": "flux2_klein_4b",
     "kwargs": {},
     "path_kwarg": "model_path"
   },
   "mflux-community/flux2-klein-4b-mflux-q4": {
-    "class": "mflux.models.flux2.variants:Flux2KleinEdit",
+    "class": "mflux.models.flux2.variants:Flux2Klein",
+    "edit_class": "mflux.models.flux2.variants:Flux2KleinEdit",
     "model_config": "flux2_klein_4b",
     "kwargs": {},
     "path_kwarg": "model_path"
