@@ -33,7 +33,12 @@ esac
 
 # Resolve version
 if [ -z "$VERSION" ]; then
-  VERSION="$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" | grep '"tag_name"' | sed 's/.*"tag_name": *"v\([^"]*\)".*/\1/')"
+  # Follow the releases/latest redirect instead of the GitHub API, which allows only
+  # 60 unauthenticated requests per hour and address.
+  LATEST_URL="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/${REPO}/releases/latest")"
+  case "$LATEST_URL" in
+    */releases/tag/v*) VERSION="${LATEST_URL##*/releases/tag/v}" ;;
+  esac
 fi
 
 if [ -z "$VERSION" ]; then

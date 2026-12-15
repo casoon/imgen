@@ -84,9 +84,11 @@ On Windows or Linux with an NVIDIA GPU, use `--engine diffusers` and
 `quantization`, `kwargs` and `path_kwarg`. FLUX.2 klein uses `model` offload; Z-Image-Turbo runs
 without offload.
 
-Not yet verified: that `pull` completes against the Hugging Face CDN, that MFLUX loads the
-pre-quantized directories without a quantize setting (the three klein and Z-Image/Qwen repositories
-carry the level in the weights), that the Qwen-Image-Edit-2511 repository works with
+Verified on an M4 Pro with 48 GB and MFLUX 0.24.0 (2026-12-15): `pull` of
+`mflux-community/flux2-klein-4b-mflux-q8` completes and verifies, MFLUX loads the pre-quantized
+directory without a quantize setting, and `imgen apply --backend local` builds text-to-image and
+reference scenes at 1024x576 with 4 steps. Not yet verified: the other pre-quantized directories
+(klein q4, Z-Image, Qwen), that the Qwen-Image-Edit-2511 repository works with
 `qwen_image_edit_2511` (its card names `--base-model qwen-image-edit`), and whether MFLUX needs the
 78-byte `manifest.json` of the Qwen repository (it is listed to be safe).
 
@@ -107,10 +109,13 @@ from the MFLUX documentation of the model you picked, not from imgen; check them
 installed version. Shape:
 
 ```json
-{"class": "mflux.models.<family>:<ClassName>", "model_config": "<ModelConfig method name>",
- "kwargs": {}, "path_kwarg": null}
+{"class": "mflux.models.<family>:<ClassName>", "edit_class": null,
+ "model_config": "<ModelConfig method name>", "kwargs": {}, "path_kwarg": null}
 ```
 
+`class` generates from text. `edit_class` is optional and is used for jobs with reference images;
+some MFLUX families split the two modes into separate classes (FLUX.2 klein: `Flux2Klein` and
+`Flux2KleinEdit`, which fails without a reference). Only one of the two is kept in memory.
 Only modules below `mflux.` can be loaded. `kwargs` are passed to the class constructor (for
 example a quantization setting the documentation names); `path_kwarg` names the constructor
 argument that receives a local model directory, if you pass `--model-path`.

@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Fixed
+
+- **Build:** `--force` on a scene whose job failed for good starts a new attempt; before, the
+  failed job was reported again and nothing was generated.
+- **Local backend:** a relative `--worker` or `--python` path is resolved against the current
+  directory; the worker runs in the project directory and could not find the script.
+- **Local backend:** FLUX.2 klein generates without reference images. The MFLUX engine parameters
+  take an optional `edit_class` for jobs with references; the shipped klein entries use
+  `Flux2Klein` and `Flux2KleinEdit`.
+- **Install:** `install.sh` finds the latest release through the `releases/latest` redirect instead
+  of the GitHub API, which refused the lookup once 60 anonymous requests per hour were used up.
+
 ## [0.4.0] - 2026-12-15
 
 ### Breaking

@@ -977,6 +977,14 @@ async fn retries_are_bounded_and_resetting_them_is_explicit() {
     assert!(matches!(r.outcome("a"), Some(SceneOutcome::Failed(_))));
     assert_eq!(again.submitted().len(), 0, "no endless retries across runs");
 
+    // Forcing a scene whose job failed for good starts a new take.
+    let (_, r) = e.apply(&again, &["a"], &o).await;
+    assert!(
+        matches!(r.outcome("a"), Some(SceneOutcome::Built { .. })),
+        "{r:?}"
+    );
+    assert_eq!(again.submitted().len(), 1);
+
     let p = e.project();
     let mut ws = Workspace::open(&p).unwrap();
     let keys: Vec<String> = ws.state().jobs.iter().map(|j| j.key.clone()).collect();
@@ -986,7 +994,7 @@ async fn retries_are_bounded_and_resetting_them_is_explicit() {
     drop(ws);
     let (_, r) = e.apply(&again, &[], &o).await;
     assert!(
-        matches!(r.outcome("a"), Some(SceneOutcome::Built { .. })),
+        matches!(r.outcome("b"), Some(SceneOutcome::Built { .. })),
         "{r:?}"
     );
 }

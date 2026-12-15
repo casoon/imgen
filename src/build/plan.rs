@@ -443,12 +443,15 @@ fn needed_jobs(
             .jobs
             .iter()
             .filter(|j| {
+                // A forced scene gets a new take instead of a job that failed for good; one whose
+                // provider state is unknown is still picked up, so it is never sent twice.
                 j.fingerprint == p.fingerprint
                     && j.index == index
-                    && matches!(
-                        j.state,
-                        JobState::Queued | JobState::Running | JobState::Failed
-                    )
+                    && match j.state {
+                        JobState::Queued | JobState::Running => true,
+                        JobState::Failed => !forced || j.unclear,
+                        _ => false,
+                    }
                     && newest_candidate.is_none_or(|t| j.take > t)
             })
             .map(|j| j.take)
