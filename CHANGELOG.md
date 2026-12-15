@@ -5,6 +5,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-15
+
 ### Fixed
 
 - **Build:** `--force` on a scene whose job failed for good starts a new attempt; before, the

@@ -43,7 +43,7 @@ Downloads the archive for your platform from the latest release, verifies it aga
 somewhere else, or `VERSION` to pin a release:
 
 ```bash
-IMGEN_INSTALL_DIR="$HOME/.local/bin" VERSION=0.4.0 sh install.sh
+IMGEN_INSTALL_DIR="$HOME/.local/bin" VERSION=0.4.1 sh install.sh
 ```
 
 Official binaries come only from the GitHub releases of `casoon/imgen`, built there by the
