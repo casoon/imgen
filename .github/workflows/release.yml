@@ -6,10 +6,15 @@ on:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -40,7 +45,7 @@ jobs:
           sudo apt-get install -y gcc-aarch64-linux-gnu
 
       - name: Build
-        run: cargo build --profile dist --target ${{ matrix.target }}
+        run: cargo build --locked --profile dist --target ${{ matrix.target }}
         env:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
 
@@ -49,16 +54,27 @@ jobs:
           cd target/${{ matrix.target }}/dist
           tar czf ../../../imgen-${{ matrix.target }}.tar.gz imgen
           cd ../../..
+          shasum -a 256 imgen-${{ matrix.target }}.tar.gz > imgen-${{ matrix.target }}.tar.gz.sha256
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: imgen-${{ matrix.target }}.tar.gz
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: imgen-${{ matrix.target }}
-          path: imgen-${{ matrix.target }}.tar.gz
+          path: |
+            imgen-${{ matrix.target }}.tar.gz
+            imgen-${{ matrix.target }}.tar.gz.sha256
 
   release:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 10
 
     steps:
       - uses: actions/checkout@v4
@@ -71,9 +87,10 @@ jobs:
       - name: Collect archives and generate checksums
         run: |
           mkdir -p release
-          cp artifacts/*/imgen-*.tar.gz release/
+          cp artifacts/*/imgen-*.tar.gz artifacts/*/imgen-*.tar.gz.sha256 release/
           cd release
-          sha256sum imgen-*.tar.gz > SHA256SUMS
+          sha256sum -c ./*.tar.gz.sha256
+          cat ./*.tar.gz.sha256 > SHA256SUMS
           cat SHA256SUMS
 
       - name: Create release
@@ -81,5 +98,6 @@ jobs:
         with:
           files: |
             release/imgen-*.tar.gz
+            release/imgen-*.tar.gz.sha256
             release/SHA256SUMS
           generate_release_notes: true

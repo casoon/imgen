@@ -5,6 +5,17 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-15
+
+### Breaking
+
+- **CLI:** a prompt that is exactly one of the subcommand words (`models`, `validate`, `init`,
+  `plan`, `apply`, `generate`, `status`, `convert`, `review`, `select`, `approve`, `reject`,
+  `export`) is read as the subcommand; the same words inside a longer prompt work as before.
+- **CLI:** a prompt file whose jobs or `defaults` carry a field imgen does not know is refused
+  before any request, with every unknown field named; before, such fields were ignored silently.
+  Remove or rename them to run the file again.
+
 ### Added
 
 - **Local:** a `diffusers` engine in the worker for Windows and Linux with an NVIDIA GPU (CUDA,
@@ -136,12 +147,12 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 
+- **Release:** each archive gets its own `.sha256` next to `SHA256SUMS` and a signed build
+  provenance attestation; the README shows how to verify a download.
+- **CLI:** the `REPLICATE_API_TOKEN` error no longer prints the `Caused by` line.
 - **Internals:** `clap` is an optional dependency of the default feature `cli`; building the
   library with `default-features = false` pulls in no argument parser. The `imgen` command line,
   its output and its exit codes are unchanged.
-- **CLI:** a prompt that is exactly one of the new subcommand words (`init`, `plan`, `apply`,
-  `generate`, `status`, `convert`, `review`, `select`, `approve`, `reject`, `export`) is read as
-  the subcommand.
 - **Build:** `apply` plans again with the options of the run (estimates, budget, routing), so a
   plan made with them is not rejected as stale. Selecting a candidate no longer depends on cloud
   consent, because it sends nothing.
@@ -150,15 +161,10 @@ All notable changes to this project are documented in this file. The format foll
   `cargo install` keep the Cargo defaults and stay fast.
 - **Worker:** the `fake` test engine now writes a flat image of the requested size instead of
   1x1 pixel.
-- **CLI:** a prompt file whose jobs or `defaults` carry a field imgen does not know is now
-  refused before any request, with every unknown field named; before, such fields were ignored
-  silently. Remove or rename them to run the file again.
 - **Internals:** the source is split into modules. Replicate now sits behind a backend contract
   (typed request, result, capabilities, errors and job status; asynchronous trait). The command
   line, the prompt file format and the requests sent to Replicate are unchanged. See
   [Inventory and architecture](https://casoon.github.io/imgen/docs/reference/architecture/).
-- **CLI:** a prompt that is exactly the word `models` or `validate` is now read as the subcommand. The
-  `REPLICATE_API_TOKEN` error no longer prints the `Caused by` line.
 - **Pages:** the start page presents the build system with real `plan`, `models` and budget
   output and a flow diagram, has a German version, and the site uses the current shared theme
   (0.28.0).
