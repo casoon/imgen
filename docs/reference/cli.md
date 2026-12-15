@@ -14,7 +14,7 @@ pages. The source is split into a few modules, see
 
 ## Usage
 
-Captured from `imgen --help` (version 0.3.1):
+Captured from `imgen --help` (version 0.4.0):
 
 ```text
 CLI tool to generate images via the Replicate API
@@ -30,6 +30,11 @@ Commands:
   apply     Build what the plan says is needed
   generate  Build one scene
   status    Show built scenes and unfinished jobs
+  review    Compare the candidates of each scene (assessments, ranking, decisions)
+  select    Make a candidate the scene's image; optionally approve it
+  approve   Approve the scene's current image, or take the approval back
+  reject    Reject a candidate; it drops out of the ranking
+  export    Export the selected images (optionally resized) with a storyboard manifest
   convert   Convert a JSON batch (--prompt-file) into a project manifest
   help      Print this message or the help of the given subcommand(s)
 
