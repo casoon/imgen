@@ -18,7 +18,7 @@ export default defineConfig({
       branch: 'master',
       packages: [
         { label: 'Releases', href: 'https://github.com/casoon/imgen/releases' },
-        { label: 'Install script', href: 'https://github.com/casoon/imgen/blob/master/install.sh' },
+        { label: 'Installation', href: 'https://casoon.github.io/imgen/docs/getting-started/installation/' },
       ],
       mdxComponents: './src/mdx-components.ts',
       docsGroups: {

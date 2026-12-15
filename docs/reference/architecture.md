@@ -18,7 +18,7 @@ change.
 | CLI | one positional prompt plus `--prompt-file`, `--model`, `--width`, `--height`, `--out`, `--webp`; see the [CLI reference](../cli/) |
 | Batch format | JSON array of jobs, or `{ "defaults": {...}, "jobs": [...] }`; see the [prompt file format](../prompt-file/) |
 | Dependencies | `clap` (feature `cli`, default), `reqwest` (rustls), `tokio`, `serde`, `serde_json`, `anyhow`, `image`, `webp`, `sha2`, `serde-saphyr`; feature `http-api` adds `hyper`, `hyper-util`, `http-body-util` (already in the tree through `reqwest`) |
-| Release | a pushed `v*` tag builds four targets (macOS and Linux, arm64 and x86_64) and publishes archives with `SHA256SUMS` on GitHub Releases; not published on crates.io |
+| Release | a pushed `v*` tag builds six targets with dist (macOS, Linux and Windows, arm64 and x86_64) and publishes archives, checksums, signed build provenance and installers for shell and PowerShell on GitHub Releases; not published on crates.io |
 | Docs site | `pages.yml` builds this documentation on pushes to `master` |
 
 ## Baseline before the split

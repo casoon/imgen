@@ -32,19 +32,24 @@ Aspect ratios are handled transparently. imgen reads each model's OpenAPI schema
 
 ## Installation
 
-### Install script (macOS / Linux)
+### Installer (macOS, Linux, Windows)
+
+macOS or Linux (arm64 and x86_64):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/casoon/imgen/master/install.sh | sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/casoon/imgen/releases/latest/download/imgen-installer.sh | sh
 ```
 
-Downloads the archive for your platform from the latest release, verifies it against the published
-`SHA256SUMS` and installs the binary to `/usr/local/bin`. Set `IMGEN_INSTALL_DIR` to install
-somewhere else, or `VERSION` to pin a release:
+Windows (x64 and arm64), in PowerShell:
 
-```bash
-IMGEN_INSTALL_DIR="$HOME/.local/bin" VERSION=0.4.2 sh install.sh
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://github.com/casoon/imgen/releases/latest/download/imgen-installer.ps1 | iex"
 ```
+
+Both installers verify the SHA-256 checksum and put `imgen` into `~/.local/bin` (or
+`$XDG_BIN_HOME`), adding that directory to `PATH` if it is missing. Set
+`IMGEN_UNMANAGED_INSTALL=<dir>` to install into another directory without touching `PATH`. To
+pin a release, replace `latest/download` with `download/v0.5.0`.
 
 Official binaries come only from the GitHub releases of `casoon/imgen`, built there by the
 release workflow, never on a developer machine. To verify a download by hand, check the hash and

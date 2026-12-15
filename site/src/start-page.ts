@@ -28,7 +28,13 @@ export const commands = {
   install: [
     {
       label: 'sh',
-      command: 'curl -fsSL https://raw.githubusercontent.com/casoon/imgen/master/install.sh | sh',
+      command:
+        "curl --proto '=https' --tlsv1.2 -LsSf https://github.com/casoon/imgen/releases/latest/download/imgen-installer.sh | sh",
+    },
+    {
+      label: 'windows',
+      command:
+        'powershell -ExecutionPolicy Bypass -c "irm https://github.com/casoon/imgen/releases/latest/download/imgen-installer.ps1 | iex"',
     },
     { label: 'cargo', command: 'cargo install --git https://github.com/casoon/imgen' },
   ],

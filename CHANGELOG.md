@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-15
+
+### Changed
+
+- **Install:** releases are built with dist and ship an installer for macOS and Linux
+  (`imgen-installer.sh`) and one for Windows (`imgen-installer.ps1`). New are Windows binaries
+  (x64 and arm64); Linux binaries are now static (musl). The installers verify the checksum and
+  install into `~/.local/bin` instead of `/usr/local/bin`; `IMGEN_UNMANAGED_INSTALL` replaces
+  `IMGEN_INSTALL_DIR`. Archives now hold a folder with the binary, README, LICENSE and
+  CHANGELOG. The old `install.sh` URL keeps working and runs the new installer.
+  Details: [Installation](https://casoon.github.io/imgen/docs/getting-started/installation/).
+
 ## [0.4.2] - 2026-12-15
 
 ### Added
