@@ -5,6 +5,7 @@ use clap::Args;
 use clap::{Parser, Subcommand};
 
 use crate::convert::ConvertArgs;
+use crate::crop::{CropArgs, CropFlags};
 #[cfg(any(feature = "http-api", feature = "mcp"))]
 use crate::local::cli::LocalArgs;
 use crate::models::cmd::ModelsArgs;
@@ -46,6 +47,9 @@ pub struct Cli {
     #[arg(long, default_missing_value = "80", num_args = 0..=1)]
     pub webp: Option<f32>,
 
+    #[command(flatten)]
+    pub crop: CropFlags,
+
     #[command(subcommand)]
     pub command: Option<Command>,
 }
@@ -78,6 +82,8 @@ pub enum Command {
     Export(ExportArgs),
     /// Convert a JSON batch (--prompt-file) into a project manifest.
     Convert(ConvertArgs),
+    /// Cut preset formats (16x9, og, pin, linkedin, …) out of an existing image.
+    Crop(CropArgs),
     /// Serve the local HTTP API (loopback unless IMGEN_API_TOKEN is set).
     #[cfg(feature = "http-api")]
     Serve(ServeArgs),
@@ -247,6 +253,37 @@ mod tests {
         assert!(
             Cli::try_parse_from(["imgen", "export"]).is_err(),
             "--out is required"
+        );
+    }
+
+    #[test]
+    fn crop_flags_parse_for_generation_and_the_crop_command() {
+        let cli = Cli::parse_from(["imgen", "x", "--crops", "16x9,4x3,og", "--focus", "top"]);
+        assert_eq!(cli.crop.crops, ["16x9", "4x3", "og"]);
+        assert_eq!(cli.crop.focus.as_deref(), Some("top"));
+        assert_eq!(cli.crop.crop_pattern, "{name}-{preset}.webp");
+        assert_eq!(cli.crop.crop_quality, 80.0);
+
+        let cli = Cli::parse_from([
+            "imgen",
+            "crop",
+            "m.png",
+            "--crops",
+            "linkedin",
+            "--crop-dir",
+            "out",
+            "--crop-upscale",
+        ]);
+        let Some(Command::Crop(c)) = cli.command else {
+            panic!("crop")
+        };
+        assert_eq!(c.master, Some(PathBuf::from("m.png")));
+        assert_eq!(c.flags.crop_dir, Some(PathBuf::from("out")));
+        assert!(c.flags.crop_upscale);
+        assert!(Cli::try_parse_from(["imgen", "crop", "--list"]).is_ok());
+        assert!(
+            Cli::try_parse_from(["imgen", "crop"]).is_err(),
+            "MASTER or --list"
         );
     }
 

@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- **Crops:** `--crops` cuts several formats out of each generated image and `imgen crop` out of
+  an existing one, as WebP. Built-in presets for web/SEO and common platform formats, profiles
+  such as `web-seo` or `linkedin`, own presets in `imgen.crops.yaml`, adjustable focus.
+  Details: [Crops](https://casoon.github.io/imgen/docs/guides/crops/).
+
 ## [0.4.3] - 2026-12-15
 
 ### Changed

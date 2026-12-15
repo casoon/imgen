@@ -23,8 +23,28 @@ pub struct PromptJob {
     pub model: Option<String>,
     #[serde(default)]
     pub webp: Option<f32>,
+    /// Crop presets/profiles for this job: `"og,pin"` or `["og", "pin"]`.
+    #[serde(default, deserialize_with = "crop_list")]
+    pub crops: Option<Vec<String>>,
+    /// Crop focus for this job (`top`, `50:30`, …).
+    #[serde(default)]
+    pub focus: Option<String>,
     #[serde(flatten)]
     pub extra: Extra,
+}
+
+/// `"a,b"` or `["a", "b"]`.
+fn crop_list<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Vec<String>>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum List {
+        One(String),
+        Many(Vec<String>),
+    }
+    Ok(Option::<List>::deserialize(d)?.map(|l| match l {
+        List::One(s) => s.split(',').map(|p| p.trim().to_string()).collect(),
+        List::Many(v) => v,
+    }))
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -37,6 +57,10 @@ struct JobDefaults {
     model: Option<String>,
     #[serde(default)]
     webp: Option<f32>,
+    #[serde(default, deserialize_with = "crop_list")]
+    crops: Option<Vec<String>>,
+    #[serde(default)]
+    focus: Option<String>,
     #[serde(flatten)]
     extra: Extra,
 }
@@ -65,6 +89,8 @@ pub fn load_prompt_file(path: &Path) -> Result<Vec<PromptJob>> {
         job.height = job.height.or(defaults.height);
         job.model = job.model.take().or_else(|| defaults.model.clone());
         job.webp = job.webp.or(defaults.webp);
+        job.crops = job.crops.take().or_else(|| defaults.crops.clone());
+        job.focus = job.focus.take().or_else(|| defaults.focus.clone());
         for (k, v) in &defaults.extra {
             job.extra.entry(k.clone()).or_insert_with(|| v.clone());
         }
@@ -89,6 +115,8 @@ pub fn build_jobs(cli: &Cli) -> Result<Vec<PromptJob>> {
             height: None,
             model: None,
             webp: None,
+            crops: None,
+            focus: None,
             extra: Extra::new(),
         }])
     }
@@ -180,6 +208,35 @@ mod tests {
         assert_eq!(jobs[1].height, Some(256));
         assert_eq!(jobs[1].model.as_deref(), Some("o/m"));
         assert_eq!(jobs[1].webp, Some(70.0));
+    }
+
+    #[test]
+    fn crops_and_focus_come_from_the_job_or_the_defaults() {
+        let (defaults, mut jobs) = parse(
+            r#"{"defaults":{"crops":"16x9, og","focus":"top"},"jobs":[
+                {"prompt":"a","out":"a.png"},
+                {"prompt":"b","out":"b.png","crops":["pin"],"focus":"50:30"},
+                {"prompt":"c","out":"c.png","crops":[]}]}"#,
+        )
+        .unwrap();
+        assert_eq!(defaults.crops, Some(vec!["16x9".into(), "og".into()]));
+        for job in &mut jobs {
+            job.crops = job.crops.take().or_else(|| defaults.crops.clone());
+            job.focus = job.focus.take().or_else(|| defaults.focus.clone());
+        }
+        assert_eq!(
+            jobs[0].crops.as_deref(),
+            Some(&["16x9".into(), "og".into()][..])
+        );
+        assert_eq!(jobs[0].focus.as_deref(), Some("top"));
+        assert_eq!(jobs[1].crops.as_deref(), Some(&["pin".into()][..]));
+        assert_eq!(jobs[1].focus.as_deref(), Some("50:30"));
+        assert_eq!(
+            jobs[2].crops.as_deref(),
+            Some(&[][..]),
+            "an empty list stays empty"
+        );
+        assert!(jobs.iter().all(|j| j.extra.is_empty()));
     }
 
     #[test]
