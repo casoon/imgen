@@ -14,8 +14,8 @@ change.
 | --- | --- |
 | Binary | `imgen`, Rust edition 2021, version 0.5.0 |
 | License | MIT, see `LICENSE` |
-| Provider | Replicate REST API only, token from `REPLICATE_API_TOKEN` |
-| CLI | one positional prompt plus `--prompt-file`, `--model`, `--width`, `--height`, `--out`, `--webp`; see the [CLI reference](../cli/) |
+| Provider | Replicate, Gemini or Higgsfield for prompts and batches (`--provider`, default Replicate), credentials from `REPLICATE_API_TOKEN`, `GEMINI_API_KEY`, `HF_API_KEY_ID` and `HF_API_KEY_SECRET`; projects use Replicate or the local backend |
+| CLI | one positional prompt plus `--prompt-file`, `--provider`, `--model`, `--width`, `--height`, `--out`, `--webp`; see the [CLI reference](../cli/) |
 | Batch format | JSON array of jobs, or `{ "defaults": {...}, "jobs": [...] }`; see the [prompt file format](../prompt-file/) |
 | Dependencies | `clap` (feature `cli`, default), `reqwest` (rustls), `tokio`, `serde`, `serde_json`, `anyhow`, `image`, `webp`, `sha2`, `serde-saphyr`; feature `http-api` adds `hyper`, `hyper-util`, `http-body-util` (already in the tree through `reqwest`) |
 | Release | a pushed `v*` tag builds six targets with dist (macOS, Linux and Windows, arm64 and x86_64) and publishes archives, checksums, signed build provenance and installers for shell and PowerShell on GitHub Releases; not published on crates.io |
@@ -41,7 +41,7 @@ tests for the prompt file parser and the precedence of CLI flags, `defaults` and
 | Arguments, defaults, `--help` text | yes | `examples/help.txt` matches byte for byte |
 | Prompt file: array and object form | yes | unknown job fields are still ignored silently (characterized by a test) |
 | Precedence job, `defaults`, CLI flag, built-in | yes | |
-| Environment | yes | `REPLICATE_API_TOKEN` only |
+| Environment | extended | `REPLICATE_API_TOKEN` stays the default; `GEMINI_API_KEY` and `HF_API_KEY_ID`/`HF_API_KEY_SECRET` are read only for their provider |
 | Exit codes | yes | `0` all saved, `1` otherwise |
 | Provider request for a given job | yes | fixture test, see `fixtures/replicate-requests.json` |
 | Progress lines on stderr | yes | |
@@ -69,6 +69,8 @@ src/
     mod.rs              contract: request, result, capabilities, errors, job status,
                         ImageBackend trait, run_job (validate, submit, poll, fetch)
     replicate.rs        Replicate adapter
+    gemini.rs           Gemini adapter (synchronous, model table, ratio and size tier)
+    higgsfield.rs       Higgsfield adapter (model table, ratio and resolution tier)
     mock.rs             in-memory backend for tests
   models/
     catalog.rs          versioned model catalog, pre-job checks
@@ -133,7 +135,8 @@ Decisions:
   implement the four provider calls, so every backend is polled and timed out the same way.
 - **Validation before inference.** `validate_request` returns `BackendError::UnsupportedFeature`
   before `submit` is called, for example reference images on a backend that accepts none.
-- **Secrets stay in the adapter.** The token lives only in `ReplicateBackend`, which prints
+- **Secrets stay in the adapter.** The credentials live only in the adapter
+  (`ReplicateBackend`, `GeminiBackend`, `HiggsfieldBackend`), which prints
   `<redacted>` in debug output. Requests, results, errors and status values carry no credentials,
   and the image download does not send the token.
 - **Local first.** `ImageBackend::locality` says whether a backend is local or cloud (cloud unless

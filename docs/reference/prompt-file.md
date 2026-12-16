@@ -15,7 +15,8 @@ required `jobs` array. Anything else is rejected before a request is sent.
 | `out` | string | yes | Output path. Missing directories are created. |
 | `width` | integer | no | Width in pixels. |
 | `height` | integer | no | Height in pixels. |
-| `model` | string | no | Replicate model, `owner/name`. |
+| `provider` | string | no | `replicate`, `gemini` or `higgsfield`. |
+| `model` | string | no | Model of the job's provider: `owner/name` on Replicate, a model id on Gemini, an endpoint id on Higgsfield. |
 | `webp` | number | no | Save as WebP with this quality (0–100). |
 | `crops` | array or string | no | Crop presets/profiles cut from the image (`["og", "pin"]` or `"og,pin"`); `[]` turns `--crops` off for this job. See [Crops](../../guides/crops/#in-a-batch). |
 | `focus` | string | no | Focus of this job's crops (`top`, `50:30`, …). |
@@ -30,6 +31,7 @@ Only in the object form. Same meaning as on a job.
 
 | Field | Type |
 | --- | --- |
+| `provider` | string |
 | `model` | string |
 | `width` | integer |
 | `height` | integer |
@@ -43,8 +45,17 @@ Per job, each value is taken from the first place that sets it:
 
 1. the job itself,
 2. `defaults`,
-3. the CLI flag (`--model`, `--width`, `--height`, `--webp`, `--crops`, `--focus`),
-4. the built-in default (`black-forest-labs/flux-1.1-pro`, 1024, 768, no WebP).
+3. the CLI flag (`--provider`, `--model`, `--width`, `--height`, `--webp`, `--crops`, `--focus`),
+4. the built-in default (`replicate`, 1024, 768, no WebP).
+
+The **model** follows the provider of the job: the job's or `defaults`' `model`, then `--model`
+only if the job's provider equals `--provider`, then the provider's default model
+(`black-forest-labs/flux-1.1-pro` on Replicate, `gemini-nano-banana-3` on Gemini,
+`higgsfield-ai/soul/v2/standard` on Higgsfield). A model id belongs to one provider, so
+`--model` never reaches a job that runs on another one.
+
+Jobs of several providers can share one batch; each provider used needs its credentials
+(`REPLICATE_API_TOKEN`, `GEMINI_API_KEY`, `HF_API_KEY_ID` and `HF_API_KEY_SECRET`).
 
 `--out` and the positional prompt are ignored when `--prompt-file` is given.
 
@@ -92,6 +103,18 @@ The repository ships this file as `prompts.example.json`:
 
 Because `webp` is set in `defaults`, all five images are saved as `.webp`.
 
+A job can also choose its provider:
+
+```json
+{
+  "defaults": { "provider": "gemini" },
+  "jobs": [
+    { "prompt": "A harbour at dawn", "out": "output/harbour.png" },
+    { "prompt": "A neon street", "out": "output/neon.png", "provider": "higgsfield", "model": "z-image/turbo" }
+  ]
+}
+```
+
 ## Convert a batch to a project
 
 ```text
@@ -105,6 +128,7 @@ defaults become the manifest `defaults`, and a scene overrides only what differs
 
 The conversion is lossless or it refuses and names the job. A manifest cannot hold:
 
+- a job with a provider other than Replicate,
 - unknown job fields,
 - jobs writing to different folders, or with different `webp` settings,
 - output files outside a folder, or two jobs with the same file name,

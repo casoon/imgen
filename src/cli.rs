@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use clap::Args;
 use clap::{Parser, Subcommand};
 
+use crate::backend::Provider;
 use crate::convert::ConvertArgs;
 use crate::crop::{CropArgs, CropFlags};
 #[cfg(any(feature = "http-api", feature = "mcp"))]
@@ -14,9 +15,7 @@ use crate::project::cmd::ValidateArgs;
 use crate::project::export_cmd::ExportArgs;
 use crate::project::review_cmd::{ApproveArgs, RejectArgs, ReviewArgs, SelectArgs};
 
-pub use crate::project::DEFAULT_MODEL;
-
-/// Generate images via the Replicate API.
+/// Generate images via Replicate, Gemini or Higgsfield.
 #[derive(Parser, Debug)]
 #[command(version, about, args_conflicts_with_subcommands = true)]
 pub struct Cli {
@@ -27,9 +26,16 @@ pub struct Cli {
     #[arg(long, value_name = "FILE")]
     pub prompt_file: Option<PathBuf>,
 
-    /// Replicate model in "owner/name" format.
-    #[arg(long, default_value = DEFAULT_MODEL)]
-    pub model: String,
+    /// Cloud provider for prompt and batch jobs (token: REPLICATE_API_TOKEN, GEMINI_API_KEY,
+    /// HF_API_KEY_ID + HF_API_KEY_SECRET).
+    #[arg(long, value_enum, default_value_t = Provider::Replicate)]
+    pub provider: Provider,
+
+    /// Model: "owner/name" on Replicate, model id on Gemini, endpoint id on Higgsfield
+    /// [default: black-forest-labs/flux-1.1-pro, gemini-nano-banana-3,
+    /// higgsfield-ai/soul/v2/standard].
+    #[arg(long)]
+    pub model: Option<String>,
 
     /// Output width in pixels.
     #[arg(long, default_value_t = 1024)]

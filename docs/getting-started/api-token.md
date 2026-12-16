@@ -1,8 +1,11 @@
 ---
 title: API token
-description: imgen authenticates with a Replicate API token from the REPLICATE_API_TOKEN environment variable.
+description: imgen authenticates with credentials from environment variables - REPLICATE_API_TOKEN, GEMINI_API_KEY or HF_API_KEY_ID and HF_API_KEY_SECRET, depending on the provider.
 order: 2
 ---
+
+The default provider is Replicate; `--provider gemini` and `--provider higgsfield` use the other two
+sections below. Only the credentials of the providers a run uses are needed.
 
 ## Create a token
 
@@ -23,9 +26,33 @@ export REPLICATE_API_TOKEN="r8_your_token_here"
 Add the line to your shell profile to keep it across sessions, or use a per-project tool such as
 direnv. imgen does not load `.env` files itself.
 
+## Gemini
+
+`--provider gemini` reads an AI Studio key from `GEMINI_API_KEY`:
+
+```sh
+export GEMINI_API_KEY="your_ai_studio_key"
+```
+
+Image output has no free tier: it needs the paid Gemini API tier. Google AI Pro and Ultra
+subscribers get monthly Google Cloud credits that can pay for it after a one-time $5 prepayment,
+see [Google AI plans](https://ai.google.dev/gemini-api/docs/google-ai-plans).
+
+## Higgsfield
+
+`--provider higgsfield` reads a key id and a secret from `HF_API_KEY_ID` and `HF_API_KEY_SECRET`.
+Create them at [console.higgsfield.ai](https://console.higgsfield.ai/):
+
+```sh
+export HF_API_KEY_ID="your_key_id"
+export HF_API_KEY_SECRET="your_key_secret"
+```
+
+The API bills a prepaid USD balance of its own, separate from the plans of the Higgsfield website.
+
 ## When it is missing
 
-The check runs before anything else, so no request is sent:
+The check runs before anything else, so no request is sent. Without a provider flag it is the Replicate token:
 
 ```text
 $ imgen "A sunset over the ocean"
@@ -35,11 +62,12 @@ Caused by:
     environment variable not found
 ```
 
-The exit code is 1.
+The exit code is 1. The other providers name their own variable the same way
+(`GEMINI_API_KEY`, `HF_API_KEY_ID`, `HF_API_KEY_SECRET`).
 
 ## What the token is used for
 
-Two kinds of requests carry it: the model lookup that reads the input schema
+With Replicate, two kinds of requests carry the token: the model lookup that reads the input schema
 ([Automatic schema detection](../../guides/schema-detection/)) and the prediction itself, including
 polling for the result. An invalid token therefore fails at the model lookup, before any image is
 generated.

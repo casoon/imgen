@@ -151,7 +151,7 @@ fn resolve_from_response(
 /// Pick the aspect_ratio string closest to width/height from the allowed values.
 /// Ratios are expected as "W:H" strings. Returns "custom" if available, otherwise
 /// the closest match by comparing w/h floats.
-fn best_aspect_ratio(width: u32, height: u32, allowed: &[String]) -> String {
+pub(super) fn best_aspect_ratio(width: u32, height: u32, allowed: &[String]) -> String {
     // If "custom" is available, use it so we can pass exact width/height.
     if allowed.iter().any(|r| r == "custom") {
         return "custom".into();
@@ -300,7 +300,7 @@ fn retry_after(headers: &reqwest::header::HeaderMap) -> Duration {
 }
 
 /// Execute a request builder, retrying on 429 with backoff.
-async fn send_with_retry(
+pub(super) async fn send_with_retry(
     build_request: impl Fn() -> reqwest::RequestBuilder,
     context: &str,
 ) -> Result<reqwest::Response, BackendError> {

@@ -7,9 +7,40 @@ use std::time::{Duration, Instant};
 
 use crate::security::{ensure_egress, CloudConsent, EgressDenied};
 
+pub mod gemini;
+pub mod higgsfield;
 #[cfg(test)]
 pub mod mock;
 pub mod replicate;
+
+/// A cloud provider the prompt and batch modes can send jobs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Deserialize)]
+#[cfg_attr(feature = "cli", derive(clap::ValueEnum))]
+#[serde(rename_all = "lowercase")]
+pub enum Provider {
+    Replicate,
+    Gemini,
+    Higgsfield,
+}
+
+impl Provider {
+    /// The model a job of this provider uses when neither the job nor `--model` names one.
+    pub fn default_model(self) -> &'static str {
+        match self {
+            Provider::Replicate => crate::project::DEFAULT_MODEL,
+            Provider::Gemini => gemini::DEFAULT_MODEL,
+            Provider::Higgsfield => higgsfield::DEFAULT_MODEL,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Provider::Replicate => "replicate",
+            Provider::Gemini => "gemini",
+            Provider::Higgsfield => "higgsfield",
+        }
+    }
+}
 
 // ---------------------------------------------------------------------------
 // Requests and results

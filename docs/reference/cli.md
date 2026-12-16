@@ -36,20 +36,80 @@ Commands:
   reject    Reject a candidate; it drops out of the ranking
   export    Export the selected images (optionally resized) with a storyboard manifest
   convert   Convert a JSON batch (--prompt-file) into a project manifest
+  crop      Cut preset formats (16x9, og, pin, linkedin, …) out of an existing image
   help      Print this message or the help of the given subcommand(s)
 
 Arguments:
-  [PROMPT]  Text prompt for image generation (ignored when --prompt-file is used)
+  [PROMPT]
+          Text prompt for image generation (ignored when --prompt-file is used)
 
 Options:
-      --prompt-file <FILE>  JSON file containing an array of jobs
-      --model <MODEL>       Replicate model in "owner/name" format [default: black-forest-labs/flux-1.1-pro]
-      --width <WIDTH>       Output width in pixels [default: 1024]
-      --height <HEIGHT>     Output height in pixels [default: 768]
-      --out <OUT>           Output file path (only used for single-prompt mode) [default: output.png]
-      --webp [<WEBP>]       Convert output to WebP with given quality (0-100). Omit value for default 80
-  -h, --help                Print help
-  -V, --version             Print version
+      --prompt-file <FILE>
+          JSON file containing an array of jobs
+
+      --provider <PROVIDER>
+          Cloud provider for prompt and batch jobs (token: REPLICATE_API_TOKEN, GEMINI_API_KEY, HF_API_KEY_ID + HF_API_KEY_SECRET)
+          
+          [default: replicate]
+          [possible values: replicate, gemini, higgsfield]
+
+      --model <MODEL>
+          Model: "owner/name" on Replicate, model id on Gemini, endpoint id on Higgsfield [default: black-forest-labs/flux-1.1-pro, gemini-nano-banana-3, higgsfield-ai/soul/v2/standard]
+
+      --width <WIDTH>
+          Output width in pixels
+          
+          [default: 1024]
+
+      --height <HEIGHT>
+          Output height in pixels
+          
+          [default: 768]
+
+      --out <OUT>
+          Output file path (only used for single-prompt mode)
+          
+          [default: output.png]
+
+      --webp [<WEBP>]
+          Convert output to WebP with given quality (0-100). Omit value for default 80
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version
+
+Crops:
+      --crops <PRESETS>
+          Cut these presets or profiles out of the image, comma-separated (e.g. 16x9,4x3,1x1,og,pin or web-seo,linkedin). `name@focus` sets the focus for one item (x-header@top, og@50:30). List them with `imgen crop --list`.
+          
+          Planning several crops: generate a square master of at least 2048×2048 px with the main subject in the middle and some margin around it, so that wide formats (banners, covers) and tall ones (pins, stories) can all be cut from it.
+
+      --focus <FOCUS>
+          Focus of the crop window: center, top, bottom, left, right, top-left, … or X:Y in percent [default: center]
+
+      --crop-dir <DIR>
+          Folder for the crops [default: the master's folder]
+
+      --crop-name <NAME>
+          Replaces {name} in the file name pattern [default: the master's file stem]
+
+      --crop-pattern <PATTERN>
+          File name pattern; placeholders {name}, {preset}, {width}, {height}
+          
+          [default: {name}-{preset}.webp]
+
+      --crop-quality <Q>
+          WebP quality of the crops (0-100)
+          
+          [default: 80]
+
+      --crop-upscale
+          Scale a crop up to the preset size when the master is too small for it (default: write it smaller, same aspect ratio, with a warning)
+
+      --crop-presets <FILE>
+          Preset file (YAML or JSON) [default: $IMGEN_CROPS, ./imgen.crops.yaml, ~/.imgen/crops.yaml]
 ```
 
 `--prompt-file` also accepts an object with `defaults` and `jobs`, see
@@ -61,7 +121,8 @@ Options:
 | --- | --- | --- |
 | `[PROMPT]` | – | Prompt for a single image. Required unless `--prompt-file` is given. |
 | `--prompt-file <FILE>` | – | Run the jobs from a JSON file. |
-| `--model <MODEL>` | `black-forest-labs/flux-1.1-pro` | Replicate model, `owner/name`. |
+| `--provider <PROVIDER>` | `replicate` | Cloud provider for prompt and batch jobs: `replicate`, `gemini` or `higgsfield`. A job's own `provider` in a prompt file wins. |
+| `--model <MODEL>` | the provider's default | Model: `owner/name` on Replicate (`black-forest-labs/flux-1.1-pro`), a model id on Gemini (`gemini-nano-banana-3`), an endpoint id on Higgsfield (`higgsfield-ai/soul/v2/standard`). In a batch it applies only to jobs of the `--provider` provider. See [Choosing a model](../../guides/models/). |
 | `--width <WIDTH>` | `1024` | Requested width in pixels. |
 | `--height <HEIGHT>` | `768` | Requested height in pixels. |
 | `--out <OUT>` | `output.png` | Output path in single-prompt mode. |
@@ -154,7 +215,9 @@ The worker is stopped in order at the end of the run.
 
 | Variable | Purpose |
 | --- | --- |
-| `REPLICATE_API_TOKEN` | Required for image generation. Replicate API token, see [API token](../../getting-started/api-token/). Not needed for `imgen models`. |
+| `REPLICATE_API_TOKEN` | Replicate API token: required for `--provider replicate` (the default) and for projects built with `--backend replicate`, see [API token](../../getting-started/api-token/). Not needed for `imgen models`. |
+| `GEMINI_API_KEY` | Google AI Studio key, required for `--provider gemini`. |
+| `HF_API_KEY_ID`, `HF_API_KEY_SECRET` | Higgsfield API key id and secret, required for `--provider higgsfield`. |
 | `IMGEN_CATALOG` | Model catalog file for `imgen models` and the project commands (default `~/.imgen/catalog.json`; the project commands then use `imgen.catalog.json` in the project directory if there is one). |
 | `IMGEN_MODELS_DIR` | Model store directory for `imgen models` and `--backend local` (default `~/.imgen/models`). |
 | `IMGEN_WORKER`, `IMGEN_PYTHON` | Worker script and interpreter for `--backend local`. |

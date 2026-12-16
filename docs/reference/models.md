@@ -73,7 +73,7 @@ same place is reported and left alone.
 
 - Nothing is sent to an external service by default. A cloud backend runs only when a provider was
   chosen explicitly (using the Replicate CLI is that choice) or the project approves it.
-- Secrets come from the environment (`REPLICATE_API_TOKEN`). The secret store is a trait, so an OS
+- Secrets come from the environment (`REPLICATE_API_TOKEN`, `GEMINI_API_KEY`, `HF_API_KEY_ID`, `HF_API_KEY_SECRET`). The secret store is a trait, so an OS
   keychain can be added later without touching the callers.
 - Error output, debug output and future state files are redacted: `Bearer` values and tokens with
   well-known prefixes (`r8_`, `hf_`, `sk-`, `ghp_`) are replaced by `[REDACTED]`.

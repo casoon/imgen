@@ -115,8 +115,9 @@ impl SecretStore for ChainedSecrets {
 // Redaction
 // ---------------------------------------------------------------------------
 
-/// Token prefixes of well-known services; the rest of the token is replaced.
-const TOKEN_PREFIXES: [&str; 4] = ["r8_", "hf_", "sk-", "ghp_"];
+/// Token prefixes of well-known services (Replicate, Hugging Face, OpenAI-style, GitHub, Google
+/// API keys); the rest of the token is replaced.
+const TOKEN_PREFIXES: [&str; 5] = ["r8_", "hf_", "sk-", "ghp_", "AIza"];
 const MIN_TOKEN_TAIL: usize = 8;
 
 /// Replace credentials in free text (log lines, error messages, serialized state):
@@ -284,6 +285,7 @@ mod tests {
             "hf_abcdefghijklmnop",
             "sk-abcdefghijklmnop",
             "ghp_abcdefghijkl",
+            "AIzaSyAbCdEf0123456789",
         ] {
             assert_eq!(redact(t), REDACTED);
         }

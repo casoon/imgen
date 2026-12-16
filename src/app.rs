@@ -8,23 +8,117 @@ use clap::Parser;
 use reqwest::Client;
 
 use crate::api::{local_runtime, replicate_runtime};
+use crate::backend::gemini::GeminiBackend;
+use crate::backend::higgsfield::HiggsfieldBackend;
 use crate::backend::replicate::ReplicateBackend;
 use crate::backend::{
-    run_job_with_consent, GenerationRequest, ImageBackend, OutputFormat, PollOptions,
+    run_job_with_consent, BackendError, Capabilities, GenerationRequest, ImageBackend, JobHandle,
+    JobStatus, Locality, OutputFormat, PollOptions, Provider,
 };
-use crate::batch::{build_jobs, check_unknown_fields, request_for};
+use crate::batch::{build_jobs, check_unknown_fields, model_for, provider_for, request_for};
 use crate::cli::{Cli, Command};
 use crate::project::build_cmd::{self, ApplyArgs, GenerateArgs, Io, PlanArgs};
 use crate::project::review_cmd;
 use crate::security::{ensure_egress, redact, CloudConsent, EnvSecrets, SecretStore};
 
-/// Choosing the Replicate CLI (prompt, `--model`) is the explicit provider choice.
+/// Choosing the prompt or batch mode (`--provider`, `--model`) is the explicit provider choice.
 const CONSENT: CloudConsent = CloudConsent::ExplicitProvider;
 
-const POLL: PollOptions = PollOptions {
-    interval: Duration::from_secs(2),
-    timeout: Duration::from_secs(120),
-};
+/// How long a job of `provider` may take. Gemini answers in the submit call itself, so its
+/// limit is the HTTP client's timeout in [`AnyBackend::open`].
+fn poll(provider: Provider) -> PollOptions {
+    match provider {
+        Provider::Replicate | Provider::Gemini => PollOptions {
+            interval: Duration::from_secs(2),
+            timeout: Duration::from_secs(120),
+        },
+        Provider::Higgsfield => PollOptions {
+            interval: Duration::from_secs(3),
+            timeout: Duration::from_secs(300),
+        },
+    }
+}
+
+/// One of the cloud backends of the prompt and batch modes.
+enum AnyBackend {
+    Replicate(ReplicateBackend),
+    Gemini(GeminiBackend),
+    Higgsfield(HiggsfieldBackend),
+}
+
+impl AnyBackend {
+    /// Open the backend of `provider` with its credentials from the environment.
+    fn open(provider: Provider) -> Result<Self> {
+        let secret = |name: &str| -> Result<String> {
+            Ok(EnvSecrets
+                .get(name)
+                .with_context(|| format!("Environment variable {name} is not set"))?
+                .expose()
+                .to_string())
+        };
+        // Gemini returns the image in the response to one long request (4K and 8K take minutes).
+        let timeout = match provider {
+            Provider::Gemini => Duration::from_secs(300),
+            Provider::Replicate | Provider::Higgsfield => Duration::from_secs(30),
+        };
+        let client = Client::builder()
+            .timeout(timeout)
+            .build()
+            .context("Failed to build HTTP client")?;
+        Ok(match provider {
+            Provider::Replicate => Self::Replicate(ReplicateBackend::new(
+                client,
+                secret("REPLICATE_API_TOKEN")?,
+            )),
+            Provider::Gemini => Self::Gemini(GeminiBackend::new(client, secret("GEMINI_API_KEY")?)),
+            Provider::Higgsfield => Self::Higgsfield(HiggsfieldBackend::new(
+                client,
+                secret("HF_API_KEY_ID")?,
+                secret("HF_API_KEY_SECRET")?,
+            )),
+        })
+    }
+}
+
+macro_rules! each_backend {
+    ($self:expr, |$b:ident| $body:expr) => {
+        match $self {
+            AnyBackend::Replicate($b) => $body,
+            AnyBackend::Gemini($b) => $body,
+            AnyBackend::Higgsfield($b) => $body,
+        }
+    };
+}
+
+impl ImageBackend for AnyBackend {
+    fn name(&self) -> &'static str {
+        each_backend!(self, |b| b.name())
+    }
+
+    fn version(&self) -> &str {
+        each_backend!(self, |b| b.version())
+    }
+
+    fn locality(&self) -> Locality {
+        each_backend!(self, |b| b.locality())
+    }
+
+    async fn capabilities(&self, model: &str) -> Result<Capabilities, BackendError> {
+        each_backend!(self, |b| b.capabilities(model).await)
+    }
+
+    async fn submit(&self, req: &GenerationRequest) -> Result<JobHandle, BackendError> {
+        each_backend!(self, |b| b.submit(req).await)
+    }
+
+    async fn status(&self, handle: &JobHandle) -> Result<JobStatus, BackendError> {
+        each_backend!(self, |b| b.status(handle).await)
+    }
+
+    async fn fetch_output(&self, output_url: &str) -> Result<Vec<u8>, BackendError> {
+        each_backend!(self, |b| b.fetch_output(output_url).await)
+    }
+}
 
 /// Entry point of the `imgen` binary: runs the command line and exits the process.
 pub async fn main() {
@@ -168,29 +262,36 @@ async fn run() -> Result<u8> {
         None => {}
     }
 
-    let token = EnvSecrets
-        .get("REPLICATE_API_TOKEN")
-        .context("Environment variable REPLICATE_API_TOKEN is not set")?;
-
-    let client = Client::builder()
-        .timeout(Duration::from_secs(30))
-        .build()
-        .context("Failed to build HTTP client")?;
-    let backend = ReplicateBackend::new(client, token.expose().to_string());
-    ensure_egress(backend.name(), backend.locality(), CONSENT)?;
-
     let jobs = build_jobs(&cli)?;
     check_unknown_fields(&jobs)?;
     // Crop names and options are checked before anything is generated (and paid for).
     let crops = crop_plans(&cli, &jobs)?;
 
-    // Resolve all unique models upfront to avoid redundant API calls.
-    let mut seen: Vec<&str> = Vec::new();
+    // Open each provider the jobs use once; a missing token fails before any request.
+    let mut backends: Vec<(Provider, AnyBackend)> = Vec::new();
     for job in &jobs {
-        let model = job.model.as_deref().unwrap_or(&cli.model);
-        if !seen.contains(&model) {
-            eprintln!("Resolving model {model}…");
-            let caps = backend.capabilities(model).await?;
+        let provider = provider_for(job, &cli);
+        if !backends.iter().any(|(p, _)| *p == provider) {
+            let backend = AnyBackend::open(provider)?;
+            ensure_egress(backend.name(), backend.locality(), CONSENT)?;
+            backends.push((provider, backend));
+        }
+    }
+    let backend_for = |provider: Provider| {
+        &backends
+            .iter()
+            .find(|(p, _)| *p == provider)
+            .expect("opened above")
+            .1
+    };
+
+    // Resolve all unique models upfront to avoid redundant API calls.
+    let mut seen: Vec<(Provider, String)> = Vec::new();
+    for job in &jobs {
+        let key = (provider_for(job, &cli), model_for(job, &cli));
+        if !seen.contains(&key) {
+            eprintln!("Resolving model {} ({})…", key.1, key.0.name());
+            let caps = backend_for(key.0).capabilities(&key.1).await?;
             eprintln!(
                 "  version: {}…  aspect_ratio: {}  output_format: {}",
                 caps.model_revision
@@ -207,7 +308,7 @@ async fn run() -> Result<u8> {
                     "no"
                 },
             );
-            seen.push(model);
+            seen.push(key);
         }
     }
 
@@ -219,8 +320,9 @@ async fn run() -> Result<u8> {
         }
 
         let req = request_for(job, &cli);
+        let provider = provider_for(job, &cli);
 
-        let saved = generate_image(&backend, &req, &job.out, POLL).await;
+        let saved = generate_image(backend_for(provider), &req, &job.out, poll(provider)).await;
         let result = match (saved, &crops[i]) {
             (Ok(path), Some((specs, opts))) => crate::crop::apply(&path, specs, opts).map(drop),
             (saved, _) => saved.map(drop),
