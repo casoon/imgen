@@ -193,6 +193,7 @@ impl fmt::Display for BackendError {
                 status,
                 message,
             } => write!(f, "{provider} API returned {status}: {message}"),
+            BackendError::RateLimited { retries: 0, body } => write!(f, "Rate limited: {body}"),
             BackendError::RateLimited { retries, body } => {
                 write!(f, "Rate limited after {retries} retries: {body}")
             }

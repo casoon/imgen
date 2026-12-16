@@ -172,6 +172,20 @@ enum Outcome {
 }
 
 fn parse_interaction(body: &str) -> Result<(String, Outcome), BackendError> {
+    let (id, result) = parse_images(body)?;
+    let outcome = match result {
+        Ok(mut images) => Outcome::Image(images.remove(0)),
+        Err(message) => Outcome::Failed(message),
+    };
+    Ok((id, outcome))
+}
+
+/// The images of a finished interaction, or why there are none.
+type Images = Result<Vec<Vec<u8>>, String>;
+
+/// All images of the model's output, in order; `Err` carries the failure message (never an
+/// empty `Ok`).
+fn parse_images(body: &str) -> Result<(String, Images), BackendError> {
     let interaction: Interaction = serde_json::from_str(body).map_err(|e| {
         BackendError::InvalidResponse(format!("Failed to parse Gemini response: {e}"))
     })?;
@@ -200,24 +214,70 @@ fn parse_interaction(body: &str) -> Result<(String, Outcome), BackendError> {
             .filter_map(|c| c.text.clone()),
     );
 
-    let outcome = if interaction.status != "completed" {
+    let images = outputs()
+        .filter(|c| c.kind == "image")
+        .filter_map(|c| c.data.as_deref())
+        .map(|data| {
+            base64::engine::general_purpose::STANDARD
+                .decode(data)
+                .map_err(|e| {
+                    BackendError::InvalidResponse(format!(
+                        "Invalid base64 image data from Gemini: {e}"
+                    ))
+                })
+        })
+        .collect::<Result<Vec<_>, _>>();
+
+    let result = if interaction.status != "completed" {
         notes.insert(0, format!("status {}", interaction.status));
-        Outcome::Failed(notes.join("; "))
-    } else if let Some(data) = outputs()
-        .find(|c| c.kind == "image")
-        .and_then(|c| c.data.as_deref())
-    {
-        let bytes = base64::engine::general_purpose::STANDARD
-            .decode(data)
-            .map_err(|e| {
-                BackendError::InvalidResponse(format!("Invalid base64 image data from Gemini: {e}"))
-            })?;
-        Outcome::Image(bytes)
+        Err(notes.join("; "))
     } else {
-        notes.insert(0, "no image in the response (possibly blocked)".into());
-        Outcome::Failed(notes.join("; "))
+        let images = images?;
+        if images.is_empty() {
+            notes.insert(0, "no image in the response (possibly blocked)".into());
+            Err(notes.join("; "))
+        } else {
+            Ok(images)
+        }
     };
-    Ok((interaction.id, outcome))
+    Ok((interaction.id, result))
+}
+
+/// Request body of the layer split: the source image and the instruction in one input.
+fn decompose_body(
+    image: &[u8],
+    mime: &str,
+    prompt: &str,
+    aspect_ratio: &str,
+    image_size: &str,
+) -> serde_json::Value {
+    serde_json::json!({
+        "model": DEFAULT_MODEL,
+        "input": [
+            {
+                "type": "image",
+                "mime_type": mime,
+                "data": base64::engine::general_purpose::STANDARD.encode(image),
+            },
+            {"type": "text", "text": prompt},
+        ],
+        // No `background` here: it would make the background layer transparent too.
+        "response_format": {
+            "type": "image",
+            "mime_type": "image/png",
+            "aspect_ratio": aspect_ratio,
+            "image_size": image_size,
+        },
+        "generation_config": {"thinking_level": "high"},
+    })
+}
+
+/// The aspect ratio of the layer-split model closest to `width`:`height`.
+pub fn decompose_aspect_ratio(width: u32, height: u32) -> String {
+    let ratios = model_info(DEFAULT_MODEL)
+        .expect("the default model is in the table")
+        .aspect_ratios();
+    best_aspect_ratio(width, height, &ratios)
 }
 
 // ---------------------------------------------------------------------------
@@ -248,6 +308,52 @@ impl GeminiBackend {
             key,
             images: Mutex::new(HashMap::new()),
         }
+    }
+}
+
+impl GeminiBackend {
+    /// Split `image` into layers with `DEFAULT_MODEL`: the returned PNGs are in the model's
+    /// order (the background first).
+    pub async fn decompose(
+        &self,
+        image: &[u8],
+        mime: &str,
+        prompt: &str,
+        aspect_ratio: &str,
+        image_size: &str,
+    ) -> Result<Vec<Vec<u8>>, BackendError> {
+        let body = decompose_body(image, mime, prompt, aspect_ratio, image_size);
+        let resp = send_with_retry(
+            || {
+                self.client
+                    .post(API_URL)
+                    .header("x-goog-api-key", &self.key)
+                    .header("Api-Revision", API_REVISION)
+                    .json(&body)
+            },
+            "send Gemini request",
+        )
+        .await?;
+
+        let status = resp.status();
+        let text = resp
+            .text()
+            .await
+            .map_err(|e| BackendError::Transport(format!("Failed to read Gemini response: {e}")))?;
+        if !status.is_success() {
+            return Err(BackendError::Api {
+                provider: "Gemini",
+                status: status.as_u16(),
+                message: text,
+            });
+        }
+
+        let (id, result) = parse_images(&text)?;
+        result.map_err(|message| BackendError::JobFailed {
+            job_id: id,
+            state: "failed",
+            detail: message,
+        })
     }
 }
 
@@ -442,6 +548,49 @@ mod tests {
     fn errors_field_may_be_absent() {
         let (_, outcome) = parse_interaction(r#"{"id":"i","status":"cancelled"}"#).unwrap();
         assert!(matches!(outcome, Outcome::Failed(_)));
+    }
+
+    #[test]
+    fn decompose_body_has_image_prompt_and_thinking() {
+        let b = decompose_body(&[1, 2, 3], "image/jpeg", "split", "16:9", "2K");
+        assert_eq!(b["model"], DEFAULT_MODEL);
+        assert_eq!(b["input"][0]["type"], "image");
+        assert_eq!(b["input"][0]["mime_type"], "image/jpeg");
+        assert_eq!(b["input"][0]["data"], "AQID");
+        assert_eq!(b["input"][1]["type"], "text");
+        assert_eq!(b["input"][1]["text"], "split");
+        assert_eq!(b["response_format"]["aspect_ratio"], "16:9");
+        assert_eq!(b["response_format"]["image_size"], "2K");
+        assert_eq!(b["response_format"]["mime_type"], "image/png");
+        assert!(b["response_format"].get("background").is_none());
+        assert_eq!(b["generation_config"]["thinking_level"], "high");
+        assert_eq!(decompose_aspect_ratio(1920, 1080), "16:9");
+    }
+
+    #[test]
+    fn parses_all_images_in_order() {
+        let json = interaction(
+            "completed",
+            serde_json::json!([
+                {"type": "model_output", "content": [
+                    {"type": "image", "data": "AQID"},
+                    {"type": "text", "text": "x"}
+                ]},
+                {"type": "thought", "content": [{"type": "image", "data": "BwgJ"}]},
+                {"type": "model_output", "content": [{"type": "image", "data": "BAUG"}]}
+            ]),
+            serde_json::json!([]),
+        );
+        let (_, result) = parse_images(&json).unwrap();
+        assert_eq!(result.unwrap(), vec![vec![1, 2, 3], vec![4, 5, 6]]);
+        // The single-image path takes the first one.
+        match parse_interaction(&json).unwrap().1 {
+            Outcome::Image(bytes) => assert_eq!(bytes, vec![1, 2, 3]),
+            other => panic!("{other:?}"),
+        }
+
+        let json = interaction("completed", serde_json::json!([]), serde_json::json!([]));
+        assert!(parse_images(&json).unwrap().1.is_err());
     }
 
     #[tokio::test]

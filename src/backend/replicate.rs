@@ -289,6 +289,9 @@ fn job_status(pred: &PredictionResponse) -> Result<JobStatus, BackendError> {
 // Rate-limit / retry helper
 // ---------------------------------------------------------------------------
 
+/// Longest `Retry-After` imgen waits for; longer waits end the job with the provider's message.
+const MAX_RETRY_WAIT: Duration = Duration::from_secs(120);
+
 /// Parse the `Retry-After` header (seconds) from a 429 response.
 fn retry_after(headers: &reqwest::header::HeaderMap) -> Duration {
     headers
@@ -314,15 +317,17 @@ pub(super) async fn send_with_retry(
             return Ok(resp);
         }
 
-        if attempt == MAX_RETRIES {
+        let delay = retry_after(resp.headers());
+        // A long Retry-After means a used-up quota (e.g. a daily limit), not a short burst:
+        // report it instead of sleeping for hours.
+        if attempt == MAX_RETRIES || delay > MAX_RETRY_WAIT {
             let body = resp.text().await.unwrap_or_default();
             return Err(BackendError::RateLimited {
-                retries: MAX_RETRIES,
+                retries: attempt,
                 body,
             });
         }
 
-        let delay = retry_after(resp.headers());
         eprintln!(
             "Rate limited (429). Waiting {}s before retry ({}/{MAX_RETRIES})…",
             delay.as_secs(),

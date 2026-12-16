@@ -38,6 +38,22 @@ export const commands = {
     },
     { label: 'cargo', command: 'cargo install --git https://github.com/casoon/imgen' },
   ],
+  firstImage: `# 1. Check the install
+imgen --version
+
+# 2. Store the key of the provider (Replicate, the default, shown here)
+export REPLICATE_API_TOKEN="r8_your_token_here"
+# On macOS the key can sit in the keychain instead:
+# security add-generic-password -a "$USER" -s REPLICATE_API_TOKEN -w
+
+# 3. Generate an image
+imgen "A sunset over the ocean" --out sunset.png
+
+# Same prompt with Gemini (needs GEMINI_API_KEY)
+imgen "A sunset over the ocean" --provider gemini --out sunset-gemini.png`,
+  layers: `imgen layers photo.jpg --out-dir public/parallax --subjects "person, bike" --webp
+# writes layer-00-background.webp, layer-01-person.webp,
+# layer-02-bike.webp and layers.json into public/parallax/`,
   firstSteps: `# The token is only needed to generate
 export REPLICATE_API_TOKEN="r8_your_token_here"
 
@@ -58,6 +74,14 @@ imgen serve --project my-project   # HTTP API on 127.0.0.1:8750
 imgen mcp --project my-project     # MCP tools over stdio`,
   batch: `imgen "A sunset over the ocean" --out sunset.png
 imgen --prompt-file prompts.json`,
+  mixedBatch: `{
+  "defaults": { "provider": "gemini", "webp": 80 },
+  "jobs": [
+    { "prompt": "A mountain landscape", "out": "images/mountain.png" },
+    { "prompt": "A coffee shop interior", "out": "images/coffee.png", "provider": "replicate" },
+    { "prompt": "A neon street", "out": "images/neon.png", "provider": "higgsfield", "model": "z-image/turbo" }
+  ]
+}`,
   crops: `imgen "Fresh orange juice on a kitchen table" \\
   --out img/orangensaft.png --crops web-seo,pin
 imgen crop master.png --crops 16x9,1x1,og,linkedin-banner@top
@@ -65,6 +89,7 @@ imgen crop --list`,
 };
 
 export const stats = {
+  providers: '3',
   projectCommands: '12',
   mcpTools: '5',
   exitCodes: '4',

@@ -1,28 +1,95 @@
 {
   "schemaVersion": 1,
   "type": "flow",
-  "title": "How imgen turns a prompt into an image",
-  "description": "You pass a prompt and a model. imgen resolves the model's latest version on Replicate and reads its input schema. From the schema it decides how to send the size: exact width and height through a custom aspect ratio, the closest allowed aspect ratio, or plain width and height. It then creates a prediction, polls until it has finished, downloads the image and saves it as PNG or WebP.",
-  "source": "src/main.rs (resolve_model, build_input, create_prediction, poll_prediction, download_image), as of 2026-10-26",
+  "title": "How imgen turns a prompt into an image file",
+  "description": "You pass a prompt. imgen sends it to the provider chosen with --provider: Replicate (the default), Gemini or Higgsfield. The experimental local backend runs a model on your own machine, for projects. The provider returns an image, and imgen saves it as PNG or WebP.",
+  "source": "docs/guides/models.md, README.md (providers) and docs/reference/cli.md (--provider, --backend local), as of 2026-12-16",
   "width": 1084,
-  "height": 170,
+  "height": 300,
   "flow": {
     "nodes": [
-      { "id": "prompt", "label": "Prompt", "sublabel": "argument or prompt file", "kind": "start" },
-      { "id": "schema", "label": "Model schema", "sublabel": "latest version on Replicate", "kind": "io" },
-      { "id": "size", "label": "Fit the size", "sublabel": "pixels, ratio or width/height" },
-      { "id": "prediction", "label": "Prediction", "sublabel": "created, then polled" },
-      { "id": "download", "label": "Download", "kind": "io" },
-      { "id": "saved", "label": "Image saved", "sublabel": "PNG or WebP", "kind": "end" }
+      {
+        "id": "prompt",
+        "label": "Prompt",
+        "sublabel": "argument or prompt file",
+        "kind": "start"
+      },
+      {
+        "id": "imgen",
+        "label": "imgen",
+        "sublabel": "--provider, --model, size"
+      },
+      {
+        "id": "replicate",
+        "label": "Replicate",
+        "kind": "io"
+      },
+      {
+        "id": "gemini",
+        "label": "Gemini",
+        "kind": "io"
+      },
+      {
+        "id": "higgsfield",
+        "label": "Higgsfield",
+        "kind": "io"
+      },
+      {
+        "id": "local",
+        "label": "Local",
+        "kind": "io"
+      },
+      {
+        "id": "saved",
+        "label": "Image saved",
+        "sublabel": "PNG or WebP",
+        "kind": "end"
+      }
     ],
     "edges": [
-      { "from": "prompt", "to": "schema" },
-      { "from": "schema", "to": "size" },
-      { "from": "size", "to": "prediction" },
-      { "from": "prediction", "to": "download" },
-      { "from": "download", "to": "saved" }
+      {
+        "from": "prompt",
+        "to": "imgen"
+      },
+      {
+        "from": "imgen",
+        "to": "replicate"
+      },
+      {
+        "from": "imgen",
+        "to": "gemini"
+      },
+      {
+        "from": "imgen",
+        "to": "higgsfield"
+      },
+      {
+        "from": "imgen",
+        "to": "local"
+      },
+      {
+        "from": "replicate",
+        "to": "saved"
+      },
+      {
+        "from": "gemini",
+        "to": "saved"
+      },
+      {
+        "from": "higgsfield",
+        "to": "saved"
+      },
+      {
+        "from": "local",
+        "to": "saved"
+      }
     ],
-    "mainPath": ["prompt", "schema", "size", "prediction", "download", "saved"],
+    "mainPath": [
+      "prompt",
+      "imgen",
+      "replicate",
+      "saved"
+    ],
     "orientation": "landscape"
   }
 }

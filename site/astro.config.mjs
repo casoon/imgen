@@ -11,8 +11,8 @@ export default defineConfig({
       name: 'imgen',
       casoon: { path: '/ki-automatisierung/', label: 'KI-Automatisierung' },
       description:
-        'A Rust CLI that builds image series from a project manifest: plan, apply, review and export, with Replicate or an experimental local backend. Also a library, an HTTP API and an MCP server.',
-      tagline: 'Image series build system for the command line',
+        'A Rust CLI that generates images from a text prompt with Replicate, Google Gemini or Higgsfield, splits photos into parallax layers, and builds image series from a project manifest. Also a library, an HTTP API and an MCP server.',
+      tagline: 'Generate images from the command line',
       repo: 'casoon/imgen',
       license: 'MIT',
       branch: 'master',
@@ -20,6 +20,8 @@ export default defineConfig({
         { label: 'Releases', href: 'https://github.com/casoon/imgen/releases' },
         { label: 'Installation', href: 'https://casoon.github.io/imgen/docs/getting-started/installation/' },
       ],
+      favicon: { svg: '/favicon.svg' },
+      logo: { light: '/imgen-logo-light.svg', dark: '/imgen-logo-dark.svg', alt: 'imgen', height: 28 },
       mdxComponents: './src/mdx-components.ts',
       docsGroups: {
         'getting-started': 'Getting started',

@@ -35,5 +35,5 @@ image in the response).
 - **Getting started:** [installation](getting-started/installation/),
   [API token](getting-started/api-token/) and a [quickstart](getting-started/quickstart/).
 - **Guides:** [choosing a model](guides/models/), [automatic schema detection](guides/schema-detection/),
-  [batch mode](guides/batch-mode/), [WebP output](guides/webp/) and [crops](guides/crops/).
+  [batch mode](guides/batch-mode/), [WebP output](guides/webp/), [crops](guides/crops/) and [layers](guides/layers/).
 - **Reference:** [CLI options](reference/cli/) and the [prompt file format](reference/prompt-file/).

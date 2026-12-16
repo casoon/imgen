@@ -7,6 +7,7 @@ use clap::{Parser, Subcommand};
 use crate::backend::Provider;
 use crate::convert::ConvertArgs;
 use crate::crop::{CropArgs, CropFlags};
+use crate::layers::LayersArgs;
 #[cfg(any(feature = "http-api", feature = "mcp"))]
 use crate::local::cli::LocalArgs;
 use crate::models::cmd::ModelsArgs;
@@ -90,6 +91,8 @@ pub enum Command {
     Convert(ConvertArgs),
     /// Cut preset formats (16x9, og, pin, linkedin, …) out of an existing image.
     Crop(CropArgs),
+    /// Split an image into a background and transparent object layers (Gemini, Nano Banana 3).
+    Layers(LayersArgs),
     /// Serve the local HTTP API (loopback unless IMGEN_API_TOKEN is set).
     #[cfg(feature = "http-api")]
     Serve(ServeArgs),

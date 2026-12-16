@@ -152,6 +152,7 @@ the build engine (see [Build engine](../build/)). `PROJECT` is a directory conta
 | `imgen reject SCENE CANDIDATE [PROJECT] [--note TEXT]` | Rejects a candidate; it drops out of the ranking. Deletes nothing. |
 | `imgen export --out DIR [PROJECT] [--size WxH] [--format png\|webp] [--quality N] [--scene SCENE]… [--approved-only] [--json]` | Exports the selected images as `<scene>.<ext>` with `storyboard.json`; optional deterministic resize and re-encoding as derived files. Originals stay. Exit `3` when scenes were skipped. See [Export](../build/#export). |
 | `imgen crop MASTER --crops LIST [--focus F] [--crop-dir DIR] [--crop-name N] [--crop-pattern P] [--crop-quality Q] [--crop-upscale] [--crop-presets FILE]` | Cuts presets (`16x9`, `og`, `pin`, …) and profiles (`web-seo`, `linkedin`, …) out of an existing image as `{name}-{preset}.webp`. `imgen crop --list` shows all presets and profiles. See [Crops](../../guides/crops/). |
+| `imgen layers IMAGE --out-dir DIR [--subjects LIST] [--size 1K\|2K\|4K] [--webp] [--force]` | Splits an image into an opaque background and transparent object layers (`layer-NN-<name>.png\|webp`, `layers.json`) with Nano Banana 3 on Gemini; needs `GEMINI_API_KEY`. The image is uploaded to Google and each layer is billed as one image. `--subjects` names 1 to 6 objects (comma-separated), `--webp` writes lossless WebP with alpha. Refuses to overwrite earlier layers without `--force`. See [Layers](../../guides/layers/). |
 | `imgen convert BATCH [--out FILE]` | Converts a JSON batch to a manifest, see [Prompt file format](../prompt-file/#convert-a-batch-to-a-project). |
 
 `plan`, `apply` and `generate` also take:
@@ -175,7 +176,7 @@ nothing to run do not.
 
 Because these are subcommands, a prompt that consists of exactly one of the words `models`,
 `init`, `validate`, `plan`, `apply`, `generate`, `status`, `review`, `select`, `approve`, `reject`,
-`export` or `convert` is read as the subcommand.
+`export`, `layers` or `convert` is read as the subcommand.
 Any other prompt, including these words inside a longer prompt, works as before.
 
 ### Local backend

@@ -19,7 +19,7 @@ use crate::batch::{build_jobs, check_unknown_fields, model_for, provider_for, re
 use crate::cli::{Cli, Command};
 use crate::project::build_cmd::{self, ApplyArgs, GenerateArgs, Io, PlanArgs};
 use crate::project::review_cmd;
-use crate::security::{ensure_egress, redact, CloudConsent, EnvSecrets, SecretStore};
+use crate::security::{ensure_egress, missing_secret, redact, secrets, CloudConsent, SecretStore};
 
 /// Choosing the prompt or batch mode (`--provider`, `--model`) is the explicit provider choice.
 const CONSENT: CloudConsent = CloudConsent::ExplicitProvider;
@@ -50,9 +50,9 @@ impl AnyBackend {
     /// Open the backend of `provider` with its credentials from the environment.
     fn open(provider: Provider) -> Result<Self> {
         let secret = |name: &str| -> Result<String> {
-            Ok(EnvSecrets
+            Ok(secrets()
                 .get(name)
-                .with_context(|| format!("Environment variable {name} is not set"))?
+                .with_context(|| missing_secret(name))?
                 .expose()
                 .to_string())
         };
@@ -168,7 +168,8 @@ async fn serve(args: &crate::cli::ServeArgs) -> Result<()> {
         std::sync::Arc::new(DefaultExecutor),
         args.service.registry()?,
     ));
-    let token = EnvSecrets
+    // Environment only: a token opens the API beyond loopback, so it must be set deliberately.
+    let token = crate::security::EnvSecrets
         .get("IMGEN_API_TOKEN")
         .map(|t| t.expose().to_string());
     let server = crate::http::Server::bind(args.bind, manager, token).await?;
@@ -227,6 +228,7 @@ async fn run() -> Result<u8> {
         Some(Command::Validate(args)) => return crate::project::cmd::run(args).map(|()| 0),
         Some(Command::Convert(args)) => return crate::convert::run(args).map(|()| 0),
         Some(Command::Crop(args)) => return crate::crop::run(args).map(|()| 0),
+        Some(Command::Layers(args)) => return crate::layers::run(args).await.map(|()| 0),
         Some(Command::Init(args)) => return build_cmd::init(args, &mut io),
         Some(Command::Status(args)) => return build_cmd::run_status(args, &mut io),
         Some(Command::Plan(args)) => return plan_cmd(args, &mut io),
