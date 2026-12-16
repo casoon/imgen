@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- **Install:** imgen is published on crates.io as `imgen-cli` (`cargo install imgen-cli`); the
+  command stays `imgen`. Details:
+  [Installation](https://casoon.github.io/imgen/docs/getting-started/installation/).
+
 ## [0.6.0] - 2026-12-16
 
 ### Added

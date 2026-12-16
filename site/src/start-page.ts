@@ -36,7 +36,7 @@ export const commands = {
       command:
         'powershell -ExecutionPolicy Bypass -c "irm https://github.com/casoon/imgen/releases/latest/download/imgen-installer.ps1 | iex"',
     },
-    { label: 'cargo', command: 'cargo install --git https://github.com/casoon/imgen' },
+    { label: 'cargo', command: 'cargo install imgen-cli' },
   ],
   firstImage: `# 1. Check the install
 imgen --version
