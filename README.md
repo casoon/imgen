@@ -283,6 +283,18 @@ Crops are available for single images, batches and `imgen crop`; the HTTP API an
 (which work on project manifests) do not offer them yet. Details:
 [Crops](https://casoon.github.io/imgen/docs/guides/crops/).
 
+### Layers (split a photo into parallax layers)
+
+`imgen layers` splits an existing image into an opaque background and transparent object layers
+with Nano Banana 3 on Gemini (`GEMINI_API_KEY`). The photo is uploaded to Google and each layer is
+billed as one image (about $0.05 at 2K):
+
+```bash
+imgen layers photo.jpg --out-dir public/parallax --subjects "person, bike" --webp
+```
+
+Details: [Layers](https://casoon.github.io/imgen/docs/guides/layers/).
+
 ### All options
 
 ```

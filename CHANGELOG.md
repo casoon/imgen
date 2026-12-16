@@ -11,6 +11,9 @@ All notable changes to this project are documented in this file. The format foll
   default, key in `GEMINI_API_KEY`), `--provider higgsfield` with Higgsfield's API
   (`HF_API_KEY_ID`, `HF_API_KEY_SECRET`). Prompt files take `provider` per job or in `defaults`,
   so one batch can mix providers. Details: [Models](https://casoon.github.io/imgen/docs/guides/models/).
+- **Layers:** `imgen layers` splits a photo into an opaque background and transparent object
+  layers with Nano Banana 3 (Gemini), e.g. for parallax. Details:
+  [Layers](https://casoon.github.io/imgen/docs/guides/layers/).
 
 ### Changed
 

@@ -227,6 +227,7 @@ async fn run() -> Result<u8> {
         Some(Command::Validate(args)) => return crate::project::cmd::run(args).map(|()| 0),
         Some(Command::Convert(args)) => return crate::convert::run(args).map(|()| 0),
         Some(Command::Crop(args)) => return crate::crop::run(args).map(|()| 0),
+        Some(Command::Layers(args)) => return crate::layers::run(args).await.map(|()| 0),
         Some(Command::Init(args)) => return build_cmd::init(args, &mut io),
         Some(Command::Status(args)) => return build_cmd::run_status(args, &mut io),
         Some(Command::Plan(args)) => return plan_cmd(args, &mut io),
