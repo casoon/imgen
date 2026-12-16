@@ -1,7 +1,7 @@
 //! Higgsfield adapter: asynchronous requests against api.higgsfield.ai.
 
 use std::fmt;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use reqwest::Client;
 use serde_json::{json, Value};
@@ -10,6 +10,7 @@ use sha2::{Digest, Sha256};
 use super::replicate::{best_aspect_ratio, send_with_retry};
 use super::{
     BackendError, Capabilities, GenerationRequest, ImageBackend, JobHandle, JobStatus, Locality,
+    PollOptions,
 };
 
 const API_BASE: &str = "https://api.higgsfield.ai";
@@ -133,6 +134,204 @@ fn build_body(req: &GenerationRequest) -> Result<Value, BackendError> {
 }
 
 // ---------------------------------------------------------------------------
+// Video models (static catalog), request bodies, upload and estimate (pure)
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum VideoKind {
+    SeedanceImage,
+    KlingFirstLast,
+    SeedanceReference,
+}
+
+/// What a video endpoint accepts. From the model pages on docs.higgsfield.ai (2026-12-16).
+#[derive(Debug)]
+pub struct VideoModel {
+    pub id: &'static str,
+    pub kind: VideoKind,
+    pub min_s: u32,
+    pub max_s: u32,
+    /// Resolution tiers as the user names them.
+    pub resolutions: &'static [&'static str],
+    pub default_resolution: &'static str,
+    /// Aspect ratios; empty when the output follows the input image.
+    pub ratios: &'static [&'static str],
+    pub min_images: usize,
+    pub max_images: usize,
+    pub last_image: bool,
+    pub prompt_required: bool,
+}
+
+pub const DEFAULT_VIDEO_MODEL: &str = "bytedance/seedance-2.5/image-to-video";
+
+const SEEDANCE_RESOLUTIONS: &[&str] = &["480p", "720p", "1080p"];
+
+pub const VIDEO_MODELS: &[VideoModel] = &[
+    VideoModel {
+        id: DEFAULT_VIDEO_MODEL,
+        kind: VideoKind::SeedanceImage,
+        min_s: 4,
+        max_s: 30,
+        resolutions: SEEDANCE_RESOLUTIONS,
+        default_resolution: "720p",
+        ratios: &[],
+        min_images: 1,
+        max_images: 1,
+        last_image: true,
+        prompt_required: false,
+    },
+    VideoModel {
+        id: "kling-video/o3/first-last-frame",
+        kind: VideoKind::KlingFirstLast,
+        min_s: 3,
+        max_s: 15,
+        // Kling has `mode` std/pro/4k instead of a resolution; see `kling_mode`.
+        resolutions: &["720p", "1080p", "4k"],
+        default_resolution: "1080p",
+        ratios: &["16:9", "9:16", "1:1"],
+        min_images: 1,
+        max_images: 1,
+        last_image: true,
+        prompt_required: true,
+    },
+    VideoModel {
+        id: "bytedance/seedance-2.5/reference-to-video",
+        kind: VideoKind::SeedanceReference,
+        min_s: 4,
+        max_s: 30,
+        resolutions: SEEDANCE_RESOLUTIONS,
+        default_resolution: "720p",
+        ratios: &["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"],
+        min_images: 1,
+        max_images: 30,
+        last_image: false,
+        prompt_required: false,
+    },
+];
+
+pub fn video_model(model: &str) -> Result<&'static VideoModel, BackendError> {
+    VIDEO_MODELS.iter().find(|m| m.id == model).ok_or_else(|| {
+        let known: Vec<&str> = VIDEO_MODELS.iter().map(|m| m.id).collect();
+        BackendError::ModelUnavailable(format!(
+            "Unknown Higgsfield video model {model}; known endpoint ids: {}",
+            known.join(", ")
+        ))
+    })
+}
+
+/// Kling's quality mode for a resolution tier (std = 720p, pro = 1080p; an assumption, the
+/// model page only lists the mode names).
+fn kling_mode(resolution: &str) -> &'static str {
+    match resolution {
+        "720p" => "std",
+        "4k" => "4k",
+        _ => "pro",
+    }
+}
+
+/// Validated settings of one video request; `image_urls` are public URLs (after upload).
+#[derive(Debug, Clone)]
+pub struct VideoParams {
+    pub prompt: Option<String>,
+    pub duration_s: u32,
+    pub resolution: String,
+    pub aspect_ratio: String,
+    pub audio: bool,
+    pub image_urls: Vec<String>,
+    pub last_image_url: Option<String>,
+}
+
+/// JSON body of a video request: only the fields the model's schema knows. Audio is off unless
+/// asked for (Seedance would default it to on).
+pub fn video_body(model: &VideoModel, p: &VideoParams) -> Value {
+    let mut body = json!({"duration": p.duration_s});
+    let map = body.as_object_mut().expect("object literal");
+    if let Some(prompt) = p.prompt.as_deref().filter(|s| !s.is_empty()) {
+        map.insert("prompt".into(), json!(prompt));
+    }
+    match model.kind {
+        VideoKind::SeedanceImage => {
+            map.insert("image_url".into(), json!(p.image_urls[0]));
+            if let Some(end) = &p.last_image_url {
+                map.insert("end_image_url".into(), json!(end));
+            }
+            map.insert("resolution".into(), json!(p.resolution));
+            map.insert("generate_audio".into(), json!(p.audio));
+        }
+        VideoKind::KlingFirstLast => {
+            map.insert("first_frame_url".into(), json!(p.image_urls[0]));
+            if let Some(end) = &p.last_image_url {
+                map.insert("last_frame_url".into(), json!(end));
+            }
+            map.insert("aspect_ratio".into(), json!(p.aspect_ratio));
+            map.insert("mode".into(), json!(kling_mode(&p.resolution)));
+            map.insert("sound".into(), json!(if p.audio { "on" } else { "off" }));
+            map.insert("multi_shots".into(), json!(false));
+        }
+        VideoKind::SeedanceReference => {
+            map.insert("image_urls".into(), json!(p.image_urls));
+            map.insert("aspect_ratio".into(), json!(p.aspect_ratio));
+            map.insert("resolution".into(), json!(p.resolution));
+            map.insert("generate_audio".into(), json!(p.audio));
+        }
+    }
+    body
+}
+
+/// Where to upload a file and which URL to use afterwards.
+#[derive(Debug, PartialEq)]
+pub struct UploadTarget {
+    pub public_url: String,
+    pub upload_url: String,
+    pub headers: Vec<(String, String)>,
+}
+
+fn parse_upload(v: &Value) -> Result<UploadTarget, BackendError> {
+    let field = |name: &str| {
+        v.get(name)
+            .and_then(Value::as_str)
+            .map(String::from)
+            .ok_or_else(|| BackendError::InvalidResponse(format!("Upload response has no {name}")))
+    };
+    let headers = v
+        .get("upload_headers")
+        .and_then(Value::as_object)
+        .map(|h| {
+            h.iter()
+                .filter_map(|(k, v)| v.as_str().map(|v| (k.clone(), v.to_string())))
+                .collect()
+        })
+        .unwrap_or_default();
+    Ok(UploadTarget {
+        public_url: field("public_url")?,
+        upload_url: field("upload_url")?,
+        headers,
+    })
+}
+
+/// The upload request: the `upload_headers` and the file, and never the API credentials (the
+/// presigned storage URL is not Higgsfield).
+fn put_request(client: &Client, target: &UploadTarget, bytes: Vec<u8>) -> reqwest::RequestBuilder {
+    let mut request = client.put(&target.upload_url);
+    for (name, value) in &target.headers {
+        request = request.header(name, value);
+    }
+    request.body(bytes)
+}
+
+/// `{"usd": "0.094"}` → 0.094 (the amount may be a string or a number).
+fn parse_estimate(v: &Value) -> Result<f64, BackendError> {
+    let usd = match v.get("usd") {
+        Some(Value::String(s)) => s.trim().parse::<f64>().ok(),
+        Some(Value::Number(n)) => n.as_f64(),
+        _ => None,
+    };
+    usd.filter(|u| u.is_finite() && *u >= 0.0).ok_or_else(|| {
+        BackendError::InvalidResponse("Higgsfield estimate has no usable usd amount".into())
+    })
+}
+
+// ---------------------------------------------------------------------------
 // Pure helpers: auth, idempotency, status, errors
 // ---------------------------------------------------------------------------
 
@@ -156,7 +355,8 @@ fn parse_status(v: &Value) -> Result<JobStatus, BackendError> {
         "in_progress" => JobStatus::Running,
         "completed" => {
             let url = v
-                .pointer("/images/0/url")
+                .pointer("/video/url")
+                .or_else(|| v.pointer("/images/0/url"))
                 .and_then(Value::as_str)
                 .ok_or_else(|| {
                     BackendError::InvalidResponse(
@@ -282,46 +482,24 @@ impl HiggsfieldBackend {
             secret,
         }
     }
-}
 
-impl ImageBackend for HiggsfieldBackend {
-    fn name(&self) -> &'static str {
-        "higgsfield"
-    }
-
-    fn locality(&self) -> Locality {
-        Locality::Cloud
-    }
-
-    async fn capabilities(&self, model: &str) -> Result<Capabilities, BackendError> {
-        let spec = find_model(model)?;
-        Ok(Capabilities {
-            model_revision: None,
-            aspect_ratios: Some(spec.ratios.iter().map(|r| r.to_string()).collect()),
-            // Output is always re-encoded to PNG, so WebP is converted locally.
-            native_output_format: false,
-            max_references: 0,
-        })
-    }
-
-    async fn submit(&self, req: &GenerationRequest) -> Result<JobHandle, BackendError> {
-        let body = build_body(req)?;
+    /// POST `body` to the endpoint `model` with an idempotency key.
+    async fn submit_body(&self, model: &str, body: &Value) -> Result<JobHandle, BackendError> {
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_nanos())
             .unwrap_or_default();
         let key = idempotency_key(&body.to_string(), nanos);
         let auth = auth_value(&self.key_id, &self.secret);
-        let url = format!("{API_BASE}/{}", req.model);
+        let url = format!("{API_BASE}/{model}");
 
-        eprintln!("Creating Higgsfield request for: \"{}\"", req.prompt);
         let resp = send_with_retry(
             || {
                 self.client
                     .post(&url)
                     .header("Authorization", &auth)
                     .header("Idempotency-Key", &key)
-                    .json(&body)
+                    .json(body)
             },
             "send Higgsfield request",
         )
@@ -349,6 +527,162 @@ impl ImageBackend for HiggsfieldBackend {
             status,
             poll_hint,
         })
+    }
+
+    /// Upload a local image and return the public URL to put into a model field.
+    pub async fn upload_image(&self, bytes: Vec<u8>, mime: &str) -> Result<String, BackendError> {
+        let auth = auth_value(&self.key_id, &self.secret);
+        let url = format!("{API_BASE}/files/generate-upload-url");
+        let resp = send_with_retry(
+            || {
+                self.client
+                    .post(&url)
+                    .header("Authorization", &auth)
+                    .json(&json!({"content_type": mime}))
+            },
+            "request Higgsfield upload URL",
+        )
+        .await?;
+        if !resp.status().is_success() {
+            return Err(api_failure(resp).await);
+        }
+        let v: Value = resp.json().await.map_err(|e| {
+            BackendError::InvalidResponse(format!(
+                "Failed to parse Higgsfield upload response: {e}"
+            ))
+        })?;
+        let target = parse_upload(&v)?;
+
+        let resp = put_request(&self.client, &target, bytes)
+            .send()
+            .await
+            .map_err(|e| BackendError::Transport(format!("Failed to upload image: {e}")))?;
+        let status = resp.status();
+        if !status.is_success() {
+            return Err(BackendError::Api {
+                provider: "Higgsfield",
+                status: status.as_u16(),
+                message: "image upload failed".into(),
+            });
+        }
+        Ok(target.public_url)
+    }
+
+    /// Price in USD of a request with `body` on endpoint `model`, before submitting it.
+    pub async fn estimate(&self, model: &str, body: &Value) -> Result<f64, BackendError> {
+        let auth = auth_value(&self.key_id, &self.secret);
+        let url = format!("{API_BASE}/estimate/{model}");
+        let resp = send_with_retry(
+            || {
+                self.client
+                    .post(&url)
+                    .header("Authorization", &auth)
+                    .json(body)
+            },
+            "request Higgsfield estimate",
+        )
+        .await?;
+        if !resp.status().is_success() {
+            return Err(api_failure(resp).await);
+        }
+        let v: Value = resp.json().await.map_err(|e| {
+            BackendError::InvalidResponse(format!("Failed to parse Higgsfield estimate: {e}"))
+        })?;
+        parse_estimate(&v)
+    }
+
+    /// Submit a video request, poll until it is done and download the MP4.
+    pub async fn generate_video(
+        &self,
+        model: &str,
+        body: &Value,
+        poll: PollOptions,
+    ) -> Result<Vec<u8>, BackendError> {
+        let handle = self.submit_body(model, body).await?;
+        let mut status = handle.status.clone();
+        if !status.is_terminal() {
+            eprintln!("Polling for result…");
+            let start = Instant::now();
+            while !status.is_terminal() {
+                if start.elapsed() > poll.timeout {
+                    return Err(BackendError::Timeout {
+                        job_id: handle.id.clone(),
+                        seconds: poll.timeout.as_secs(),
+                    });
+                }
+                tokio::time::sleep(poll.interval).await;
+                status = self.status(&handle).await?;
+            }
+        }
+        match status {
+            JobStatus::Succeeded { output_url } => {
+                eprintln!("Downloading video…");
+                self.download(&output_url).await
+            }
+            JobStatus::Failed { message } => Err(BackendError::JobFailed {
+                job_id: handle.id,
+                state: "failed",
+                detail: message,
+            }),
+            JobStatus::Cancelled { message } => Err(BackendError::JobFailed {
+                job_id: handle.id,
+                state: "canceled",
+                detail: message,
+            }),
+            JobStatus::Queued | JobStatus::Running => {
+                unreachable!("loop ends on a terminal status")
+            }
+        }
+    }
+
+    /// Delivery URL download: credentials are deliberately not sent.
+    async fn download(&self, url: &str) -> Result<Vec<u8>, BackendError> {
+        let resp = self
+            .client
+            .get(url)
+            .send()
+            .await
+            .map_err(|e| BackendError::Transport(format!("Failed to download video: {e}")))?;
+        let status = resp.status();
+        if !status.is_success() {
+            return Err(BackendError::Api {
+                provider: "Higgsfield",
+                status: status.as_u16(),
+                message: "video download failed".into(),
+            });
+        }
+        let bytes = resp
+            .bytes()
+            .await
+            .map_err(|e| BackendError::Transport(format!("Failed to read video bytes: {e}")))?;
+        Ok(bytes.to_vec())
+    }
+}
+
+impl ImageBackend for HiggsfieldBackend {
+    fn name(&self) -> &'static str {
+        "higgsfield"
+    }
+
+    fn locality(&self) -> Locality {
+        Locality::Cloud
+    }
+
+    async fn capabilities(&self, model: &str) -> Result<Capabilities, BackendError> {
+        let spec = find_model(model)?;
+        Ok(Capabilities {
+            model_revision: None,
+            aspect_ratios: Some(spec.ratios.iter().map(|r| r.to_string()).collect()),
+            // Output is always re-encoded to PNG, so WebP is converted locally.
+            native_output_format: false,
+            max_references: 0,
+        })
+    }
+
+    async fn submit(&self, req: &GenerationRequest) -> Result<JobHandle, BackendError> {
+        let body = build_body(req)?;
+        eprintln!("Creating Higgsfield request for: \"{}\"", req.prompt);
+        self.submit_body(&req.model, &body).await
     }
 
     async fn status(&self, handle: &JobHandle) -> Result<JobStatus, BackendError> {
@@ -590,5 +924,181 @@ mod tests {
         let png = png.into_inner();
         assert_eq!(ensure_png(png.clone()).unwrap(), png);
         assert!(ensure_png(b"garbage".to_vec()).is_err());
+    }
+
+    fn vp() -> VideoParams {
+        VideoParams {
+            prompt: Some("waves".into()),
+            duration_s: 8,
+            resolution: "1080p".into(),
+            aspect_ratio: "16:9".into(),
+            audio: false,
+            image_urls: vec!["https://cdn/a.png".into()],
+            last_image_url: None,
+        }
+    }
+
+    fn keys(v: &Value) -> Vec<String> {
+        let mut k: Vec<String> = v.as_object().unwrap().keys().cloned().collect();
+        k.sort();
+        k
+    }
+
+    #[test]
+    fn seedance_image_body_has_only_known_fields() {
+        let m = video_model(DEFAULT_VIDEO_MODEL).unwrap();
+        let mut p = vp();
+        p.last_image_url = Some("https://cdn/b.png".into());
+        let b = video_body(m, &p);
+        assert_eq!(
+            keys(&b),
+            [
+                "duration",
+                "end_image_url",
+                "generate_audio",
+                "image_url",
+                "prompt",
+                "resolution"
+            ]
+        );
+        assert_eq!(b["generate_audio"], false);
+        assert_eq!(b["resolution"], "1080p");
+        assert_eq!(b["duration"], 8);
+
+        p.audio = true;
+        p.prompt = None;
+        p.last_image_url = None;
+        let b = video_body(m, &p);
+        assert_eq!(
+            keys(&b),
+            ["duration", "generate_audio", "image_url", "resolution"]
+        );
+        assert_eq!(b["generate_audio"], true);
+    }
+
+    #[test]
+    fn kling_body_maps_resolution_to_mode_and_audio_to_sound() {
+        let m = video_model("kling-video/o3/first-last-frame").unwrap();
+        let mut p = vp();
+        p.last_image_url = Some("https://cdn/b.png".into());
+        let b = video_body(m, &p);
+        assert_eq!(
+            keys(&b),
+            [
+                "aspect_ratio",
+                "duration",
+                "first_frame_url",
+                "last_frame_url",
+                "mode",
+                "multi_shots",
+                "prompt",
+                "sound"
+            ]
+        );
+        assert_eq!(b["mode"], "pro");
+        assert_eq!(b["sound"], "off");
+        assert_eq!(b["first_frame_url"], "https://cdn/a.png");
+        p.resolution = "720p".into();
+        p.audio = true;
+        let b = video_body(m, &p);
+        assert_eq!(b["mode"], "std");
+        assert_eq!(b["sound"], "on");
+        p.resolution = "4k".into();
+        assert_eq!(video_body(m, &p)["mode"], "4k");
+    }
+
+    #[test]
+    fn seedance_reference_body_lists_all_images() {
+        let m = video_model("bytedance/seedance-2.5/reference-to-video").unwrap();
+        let mut p = vp();
+        p.image_urls.push("https://cdn/c.png".into());
+        let b = video_body(m, &p);
+        assert_eq!(
+            keys(&b),
+            [
+                "aspect_ratio",
+                "duration",
+                "generate_audio",
+                "image_urls",
+                "prompt",
+                "resolution"
+            ]
+        );
+        assert_eq!(b["image_urls"].as_array().unwrap().len(), 2);
+        assert_eq!(b["generate_audio"], false);
+    }
+
+    #[test]
+    fn unknown_video_model_lists_the_known_ones() {
+        let err = video_model("nope").unwrap_err().to_string();
+        assert!(err.contains(DEFAULT_VIDEO_MODEL), "{err}");
+    }
+
+    #[test]
+    fn upload_target_is_parsed() {
+        let t = parse_upload(&json!({
+            "public_url": "https://cdn/x.jpeg",
+            "upload_url": "https://storage/put",
+            "content_type": "image/jpeg",
+            "upload_headers": {"Content-Type": "image/jpeg", "x-amz-tagging": "retention=temporary"}
+        }))
+        .unwrap();
+        assert_eq!(t.public_url, "https://cdn/x.jpeg");
+        assert_eq!(t.upload_url, "https://storage/put");
+        assert_eq!(t.headers.len(), 2);
+        assert!(parse_upload(&json!({"public_url": "x"})).is_err());
+    }
+
+    #[test]
+    fn upload_put_carries_the_upload_headers_and_no_credentials() {
+        let target = UploadTarget {
+            public_url: "https://cdn/x.jpeg".into(),
+            upload_url: "https://storage/put".into(),
+            headers: vec![
+                ("Content-Type".into(), "image/jpeg".into()),
+                ("x-amz-tagging".into(), "retention=temporary".into()),
+            ],
+        };
+        let req = put_request(&Client::new(), &target, vec![1, 2, 3])
+            .build()
+            .unwrap();
+        assert_eq!(req.method(), reqwest::Method::PUT);
+        assert_eq!(req.url().as_str(), "https://storage/put");
+        assert_eq!(req.headers()["content-type"], "image/jpeg");
+        assert_eq!(req.headers()["x-amz-tagging"], "retention=temporary");
+        assert!(req.headers().get("authorization").is_none());
+        assert_eq!(req.headers().len(), 2);
+    }
+
+    #[test]
+    fn video_status_uses_video_url_and_reports_failures() {
+        assert_eq!(
+            parse_status(&json!({"status":"completed","video":{"url":"https://cdn/o.mp4"}}))
+                .unwrap(),
+            JobStatus::Succeeded {
+                output_url: "https://cdn/o.mp4".into()
+            }
+        );
+        assert!(parse_status(&json!({"status":"completed"})).is_err());
+        assert!(matches!(
+            parse_status(&json!({"status":"failed","error":"boom"})).unwrap(),
+            JobStatus::Failed { message } if message == "boom"
+        ));
+        assert!(matches!(
+            parse_status(&json!({"status":"nsfw"})).unwrap(),
+            JobStatus::Failed { .. }
+        ));
+        assert!(matches!(
+            parse_status(&json!({"status":"canceled"})).unwrap(),
+            JobStatus::Cancelled { .. }
+        ));
+    }
+
+    #[test]
+    fn estimate_amount_may_be_string_or_number() {
+        assert_eq!(parse_estimate(&json!({"usd": "0.094"})).unwrap(), 0.094);
+        assert_eq!(parse_estimate(&json!({"usd": 1.5})).unwrap(), 1.5);
+        assert!(parse_estimate(&json!({"usd": "abc"})).is_err());
+        assert!(parse_estimate(&json!({})).is_err());
     }
 }

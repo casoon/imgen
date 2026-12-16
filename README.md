@@ -21,6 +21,8 @@ has not yet run on real hardware.
   keychain when the variable is unset.
 - **Layers:** `imgen layers` splits a photo into a background and transparent object layers for
   parallax effects, with Nano Banana 3 on Gemini.
+- **Videos:** `imgen video` makes short MP4 clips from a prompt or a start image with Gemini or
+  Higgsfield, after showing a cost estimate.
 - **Crops:** one master image, many formats (Open Graph, Pinterest, 16:9 and more).
 - **Projects:** a YAML manifest of scenes that is planned, built, reviewed and exported like
   software; only what changed is generated again.

@@ -15,6 +15,7 @@ use crate::project::build_cmd::{ApplyArgs, GenerateArgs, InitArgs, PlanArgs, Sta
 use crate::project::cmd::ValidateArgs;
 use crate::project::export_cmd::ExportArgs;
 use crate::project::review_cmd::{ApproveArgs, RejectArgs, ReviewArgs, SelectArgs};
+use crate::video::VideoArgs;
 
 /// Generate images via Replicate, Gemini or Higgsfield.
 #[derive(Parser, Debug)]
@@ -93,6 +94,8 @@ pub enum Command {
     Crop(CropArgs),
     /// Split an image into a background and transparent object layers (Gemini, Nano Banana 3).
     Layers(LayersArgs),
+    /// Make a short MP4 clip from a prompt and optional start/end images (Gemini or Higgsfield).
+    Video(VideoArgs),
     /// Serve the local HTTP API (loopback unless IMGEN_API_TOKEN is set).
     #[cfg(feature = "http-api")]
     Serve(ServeArgs),

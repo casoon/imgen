@@ -32,6 +32,8 @@ mod convert;
 mod crop;
 #[cfg(feature = "cli")]
 mod layers;
+#[cfg(feature = "cli")]
+mod video;
 
 /// The command line (`feature = "cli"`); only the `imgen` binary uses it.
 #[cfg(feature = "cli")]

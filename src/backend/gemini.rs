@@ -8,6 +8,7 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::sync::Mutex;
+use std::time::Duration;
 
 use base64::Engine;
 use reqwest::Client;
@@ -156,6 +157,7 @@ struct Content {
     #[serde(rename = "type", default)]
     kind: String,
     data: Option<String>,
+    uri: Option<String>,
     text: Option<String>,
 }
 
@@ -183,9 +185,40 @@ fn parse_interaction(body: &str) -> Result<(String, Outcome), BackendError> {
 /// The images of a finished interaction, or why there are none.
 type Images = Result<Vec<Vec<u8>>, String>;
 
+/// One media item of the model's output: inline bytes or a hosted file (`delivery: "uri"`).
+#[derive(Debug, PartialEq)]
+enum Media {
+    Bytes(Vec<u8>),
+    Uri(String),
+}
+
 /// All images of the model's output, in order; `Err` carries the failure message (never an
 /// empty `Ok`).
 fn parse_images(body: &str) -> Result<(String, Images), BackendError> {
+    let (id, result) = parse_media(body, "image")?;
+    let result = result.and_then(|media| {
+        let images: Vec<Vec<u8>> = media
+            .into_iter()
+            .filter_map(|m| match m {
+                Media::Bytes(b) => Some(b),
+                Media::Uri(_) => None,
+            })
+            .collect();
+        if images.is_empty() {
+            Err("no image in the response (possibly blocked)".into())
+        } else {
+            Ok(images)
+        }
+    });
+    Ok((id, result))
+}
+
+/// All output items of content type `wanted` (`image`, `video`), in order; `Err` carries the
+/// failure message (never an empty `Ok`).
+fn parse_media(
+    body: &str,
+    wanted: &str,
+) -> Result<(String, Result<Vec<Media>, String>), BackendError> {
     let interaction: Interaction = serde_json::from_str(body).map_err(|e| {
         BackendError::InvalidResponse(format!("Failed to parse Gemini response: {e}"))
     })?;
@@ -214,17 +247,21 @@ fn parse_images(body: &str) -> Result<(String, Images), BackendError> {
             .filter_map(|c| c.text.clone()),
     );
 
-    let images = outputs()
-        .filter(|c| c.kind == "image")
-        .filter_map(|c| c.data.as_deref())
-        .map(|data| {
-            base64::engine::general_purpose::STANDARD
-                .decode(data)
-                .map_err(|e| {
-                    BackendError::InvalidResponse(format!(
-                        "Invalid base64 image data from Gemini: {e}"
-                    ))
-                })
+    let media = outputs()
+        .filter(|c| c.kind == wanted)
+        .filter_map(|c| match (&c.data, &c.uri) {
+            (Some(data), _) => Some(
+                base64::engine::general_purpose::STANDARD
+                    .decode(data)
+                    .map(Media::Bytes)
+                    .map_err(|e| {
+                        BackendError::InvalidResponse(format!(
+                            "Invalid base64 {wanted} data from Gemini: {e}"
+                        ))
+                    }),
+            ),
+            (None, Some(uri)) => Some(Ok(Media::Uri(uri.clone()))),
+            (None, None) => None,
         })
         .collect::<Result<Vec<_>, _>>();
 
@@ -232,12 +269,12 @@ fn parse_images(body: &str) -> Result<(String, Images), BackendError> {
         notes.insert(0, format!("status {}", interaction.status));
         Err(notes.join("; "))
     } else {
-        let images = images?;
-        if images.is_empty() {
-            notes.insert(0, "no image in the response (possibly blocked)".into());
+        let media = media?;
+        if media.is_empty() {
+            notes.insert(0, format!("no {wanted} in the response (possibly blocked)"));
             Err(notes.join("; "))
         } else {
-            Ok(images)
+            Ok(media)
         }
     };
     Ok((interaction.id, result))
@@ -278,6 +315,124 @@ pub fn decompose_aspect_ratio(width: u32, height: u32) -> String {
         .expect("the default model is in the table")
         .aspect_ratios();
     best_aspect_ratio(width, height, &ratios)
+}
+
+// ---------------------------------------------------------------------------
+// Video (Omni Flash, same Interactions API)
+// ---------------------------------------------------------------------------
+
+/// Model `imgen video` uses with Gemini.
+pub const VIDEO_MODEL: &str = "gemini-omni-1.2-flash";
+pub const VIDEO_RESOLUTIONS: [&str; 4] = ["360p", "720p", "1080p", "4k"];
+pub const VIDEO_RATIOS: [&str; 2] = ["16:9", "9:16"];
+pub const VIDEO_MIN_S: u32 = 3;
+pub const VIDEO_MAX_S: u32 = 15;
+/// With a start and an end image the model only accepts up to this many seconds.
+pub const VIDEO_TWO_IMAGE_MAX_S: u32 = 10;
+
+/// USD per second of video by resolution; from the Gemini pricing page as of 2026-12-16
+/// (720p is listed as about 0.07).
+pub fn video_price_per_second(resolution: &str) -> Option<f64> {
+    match resolution {
+        "360p" => Some(0.023),
+        "720p" => Some(0.07),
+        "1080p" => Some(0.104),
+        "4k" => Some(0.209),
+        _ => None,
+    }
+}
+
+const API_ROOT: &str = "https://generativelanguage.googleapis.com/v1beta";
+const FILE_POLL_INTERVAL: Duration = Duration::from_secs(5);
+const FILE_POLL_TIMEOUT: Duration = Duration::from_secs(600);
+const MAX_REDIRECTS: usize = 5;
+
+/// An input image of a video request.
+#[derive(Debug, Clone)]
+pub struct VideoImage {
+    pub mime: String,
+    pub bytes: Vec<u8>,
+}
+
+/// A validated video request. `images` is the start image, then the end image.
+#[derive(Debug)]
+pub struct VideoRequest<'a> {
+    pub model: &'a str,
+    pub prompt: &'a str,
+    pub images: &'a [VideoImage],
+    pub aspect_ratio: &'a str,
+    pub resolution: &'a str,
+    pub duration_s: u32,
+}
+
+/// Request body of a video. Large videos are delivered as a hosted file (`delivery: "uri"`)
+/// instead of inline base64.
+fn video_body(req: &VideoRequest) -> serde_json::Value {
+    let input = if req.images.is_empty() {
+        serde_json::Value::String(req.prompt.to_string())
+    } else {
+        let mut parts: Vec<serde_json::Value> = req
+            .images
+            .iter()
+            .map(|img| {
+                serde_json::json!({
+                    "type": "image",
+                    "mime_type": img.mime,
+                    "data": base64::engine::general_purpose::STANDARD.encode(&img.bytes),
+                })
+            })
+            .collect();
+        parts.push(serde_json::json!({"type": "text", "text": req.prompt}));
+        serde_json::Value::Array(parts)
+    };
+    serde_json::json!({
+        "model": req.model,
+        "input": input,
+        "response_format": {
+            "type": "video",
+            "aspect_ratio": req.aspect_ratio,
+            "resolution": req.resolution,
+            "duration": format!("{}s", req.duration_s),
+            "delivery": "uri",
+        },
+    })
+}
+
+/// The video of a finished interaction: inline bytes or a hosted file; `Err` carries why not.
+fn parse_video(body: &str) -> Result<(String, Result<Media, String>), BackendError> {
+    let (id, result) = parse_media(body, "video")?;
+    Ok((id, result.map(|mut media| media.remove(0))))
+}
+
+/// The file id of a Gemini file URI (`https://generativelanguage.googleapis.com/v1beta/files/ID:download?alt=media`);
+/// `None` for any other host, so the key is never sent elsewhere.
+fn file_id(uri: &str) -> Option<String> {
+    let url = reqwest::Url::parse(uri).ok()?;
+    if url.scheme() != "https" || url.host_str() != Some("generativelanguage.googleapis.com") {
+        return None;
+    }
+    let rest = url.path().split("/files/").nth(1)?;
+    let id = rest.split(':').next()?.trim_matches('/');
+    (!id.is_empty()).then(|| id.to_string())
+}
+
+#[derive(Debug, PartialEq)]
+enum FileState {
+    Ready,
+    Processing,
+    Failed,
+}
+
+/// `state` of a file resource; a missing state counts as ready.
+fn parse_file_state(body: &str) -> Result<FileState, BackendError> {
+    let v: serde_json::Value = serde_json::from_str(body).map_err(|e| {
+        BackendError::InvalidResponse(format!("Failed to parse Gemini file status: {e}"))
+    })?;
+    Ok(match v.get("state").and_then(serde_json::Value::as_str) {
+        Some("FAILED") => FileState::Failed,
+        Some("ACTIVE") | None => FileState::Ready,
+        Some(_) => FileState::Processing,
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -354,6 +509,147 @@ impl GeminiBackend {
             state: "failed",
             detail: message,
         })
+    }
+}
+
+impl GeminiBackend {
+    /// Generate a video and return the MP4 bytes. The call waits for the finished video (it can
+    /// take minutes); a hosted file is polled until active and downloaded with the key as a
+    /// header. `self.client` must not follow redirects on its own and must allow long requests.
+    pub async fn generate_video(&self, req: &VideoRequest<'_>) -> Result<Vec<u8>, BackendError> {
+        let body = video_body(req);
+        let resp = send_with_retry(
+            || {
+                self.client
+                    .post(API_URL)
+                    .header("x-goog-api-key", &self.key)
+                    .header("Api-Revision", API_REVISION)
+                    .json(&body)
+            },
+            "send Gemini request",
+        )
+        .await?;
+
+        let status = resp.status();
+        let text = resp
+            .text()
+            .await
+            .map_err(|e| BackendError::Transport(format!("Failed to read Gemini response: {e}")))?;
+        if !status.is_success() {
+            return Err(BackendError::Api {
+                provider: "Gemini",
+                status: status.as_u16(),
+                message: text,
+            });
+        }
+
+        let (id, result) = parse_video(&text)?;
+        let media = result.map_err(|message| BackendError::JobFailed {
+            job_id: id.clone(),
+            state: "failed",
+            detail: message,
+        })?;
+        match media {
+            Media::Bytes(bytes) => Ok(bytes),
+            Media::Uri(uri) => self.download_file(&uri).await,
+        }
+    }
+
+    async fn download_file(&self, uri: &str) -> Result<Vec<u8>, BackendError> {
+        let id = file_id(uri).ok_or_else(|| {
+            BackendError::InvalidResponse("Gemini returned an unexpected video file address".into())
+        })?;
+
+        eprintln!("Waiting for the hosted video file…");
+        let status_url = format!("{API_ROOT}/files/{id}");
+        let start = std::time::Instant::now();
+        loop {
+            let resp = send_with_retry(
+                || {
+                    self.client
+                        .get(&status_url)
+                        .header("x-goog-api-key", &self.key)
+                },
+                "poll Gemini file",
+            )
+            .await?;
+            let status = resp.status();
+            let text = resp.text().await.map_err(|e| {
+                BackendError::Transport(format!("Failed to read Gemini file status: {e}"))
+            })?;
+            if !status.is_success() {
+                return Err(BackendError::Api {
+                    provider: "Gemini",
+                    status: status.as_u16(),
+                    message: text,
+                });
+            }
+            match parse_file_state(&text)? {
+                FileState::Ready => break,
+                FileState::Failed => {
+                    return Err(BackendError::JobFailed {
+                        job_id: id,
+                        state: "failed",
+                        detail: "the hosted video file failed to process".into(),
+                    })
+                }
+                FileState::Processing => {}
+            }
+            if start.elapsed() > FILE_POLL_TIMEOUT {
+                return Err(BackendError::Timeout {
+                    job_id: id,
+                    seconds: FILE_POLL_TIMEOUT.as_secs(),
+                });
+            }
+            tokio::time::sleep(FILE_POLL_INTERVAL).await;
+        }
+
+        eprintln!("Downloading video…");
+        // The key goes in a header to the first (Google) address only; redirects are followed by
+        // hand so it is never sent to another host.
+        let mut url = format!("{API_ROOT}/files/{id}:download?alt=media");
+        let mut with_key = true;
+        for _ in 0..=MAX_REDIRECTS {
+            let mut request = self.client.get(&url);
+            if with_key {
+                request = request.header("x-goog-api-key", &self.key);
+            }
+            let resp = request
+                .send()
+                .await
+                .map_err(|e| BackendError::Transport(format!("Failed to download video: {e}")))?;
+            let status = resp.status();
+            if status.is_redirection() {
+                let location = resp
+                    .headers()
+                    .get(reqwest::header::LOCATION)
+                    .and_then(|v| v.to_str().ok())
+                    .ok_or_else(|| {
+                        BackendError::InvalidResponse("Redirect without a Location header".into())
+                    })?;
+                url = reqwest::Url::parse(&url)
+                    .and_then(|base| base.join(location))
+                    .map_err(|e| BackendError::InvalidResponse(format!("Bad redirect: {e}")))?
+                    .to_string();
+                with_key = false;
+                continue;
+            }
+            if !status.is_success() {
+                return Err(BackendError::Api {
+                    provider: "Gemini",
+                    status: status.as_u16(),
+                    message: "video download failed".into(),
+                });
+            }
+            let bytes = resp
+                .bytes()
+                .await
+                .map_err(|e| BackendError::Transport(format!("Failed to read video bytes: {e}")))?;
+            return Ok(bytes.to_vec());
+        }
+        Err(BackendError::Transport(
+            "Too many redirects while downloading the video".into(),
+        ))
     }
 }
 
@@ -628,5 +924,137 @@ mod tests {
         let secret = "AIza_SECRET_KEY_VALUE";
         let backend = GeminiBackend::new(Client::new(), secret.into());
         assert!(!format!("{backend:?}").contains(secret));
+    }
+
+    fn video_req<'a>(images: &'a [VideoImage]) -> VideoRequest<'a> {
+        VideoRequest {
+            model: VIDEO_MODEL,
+            prompt: "waves",
+            images,
+            aspect_ratio: "16:9",
+            resolution: "720p",
+            duration_s: 8,
+        }
+    }
+
+    #[test]
+    fn video_body_text_only_has_a_string_input() {
+        let b = video_body(&video_req(&[]));
+        assert_eq!(b["model"], VIDEO_MODEL);
+        assert_eq!(b["input"], "waves");
+        assert_eq!(b["response_format"]["type"], "video");
+        assert_eq!(b["response_format"]["aspect_ratio"], "16:9");
+        assert_eq!(b["response_format"]["resolution"], "720p");
+        assert_eq!(b["response_format"]["duration"], "8s");
+        assert_eq!(b["response_format"]["delivery"], "uri");
+    }
+
+    #[test]
+    fn video_body_with_images_lists_them_before_the_text() {
+        let imgs = [
+            VideoImage {
+                mime: "image/png".into(),
+                bytes: vec![1, 2, 3],
+            },
+            VideoImage {
+                mime: "image/jpeg".into(),
+                bytes: vec![4, 5, 6],
+            },
+        ];
+        let b = video_body(&video_req(&imgs));
+        let input = b["input"].as_array().unwrap();
+        assert_eq!(input.len(), 3);
+        assert_eq!(input[0]["type"], "image");
+        assert_eq!(input[0]["mime_type"], "image/png");
+        assert_eq!(input[0]["data"], "AQID");
+        assert_eq!(input[1]["mime_type"], "image/jpeg");
+        assert_eq!(
+            input[2],
+            serde_json::json!({"type": "text", "text": "waves"})
+        );
+    }
+
+    #[test]
+    fn parses_inline_and_hosted_video() {
+        let json = interaction(
+            "completed",
+            serde_json::json!([{"type": "model_output", "content": [
+                {"type": "text", "text": "x"},
+                {"type": "video", "mime_type": "video/mp4", "data": "AQID"}
+            ]}]),
+            serde_json::json!([]),
+        );
+        let (id, media) = parse_video(&json).unwrap();
+        assert_eq!(id, "i1");
+        assert_eq!(media.unwrap(), Media::Bytes(vec![1, 2, 3]));
+
+        let uri =
+            "https://generativelanguage.googleapis.com/v1beta/files/abc123:download?alt=media";
+        let json = interaction(
+            "completed",
+            serde_json::json!([{"type": "model_output", "content": [
+                {"type": "video", "mime_type": "video/mp4", "uri": uri}
+            ]}]),
+            serde_json::json!([]),
+        );
+        assert_eq!(
+            parse_video(&json).unwrap().1.unwrap(),
+            Media::Uri(uri.into())
+        );
+    }
+
+    #[test]
+    fn video_failures_carry_the_reason() {
+        let json = interaction(
+            "completed",
+            serde_json::json!([{"type": "model_output", "content": [{"type": "text", "text": "blocked"}]}]),
+            serde_json::json!([]),
+        );
+        let m = parse_video(&json).unwrap().1.unwrap_err();
+        assert!(m.contains("no video") && m.contains("blocked"), "{m}");
+        let json = interaction(
+            "failed",
+            serde_json::json!([]),
+            serde_json::json!([{"message": "boom"}]),
+        );
+        assert!(parse_video(&json).unwrap().1.unwrap_err().contains("boom"));
+    }
+
+    #[test]
+    fn file_ids_only_come_from_google_addresses() {
+        let ok = "https://generativelanguage.googleapis.com/v1beta/files/abc-1:download?alt=media";
+        assert_eq!(file_id(ok).as_deref(), Some("abc-1"));
+        assert_eq!(
+            file_id("https://generativelanguage.googleapis.com/v1beta/files/xyz").as_deref(),
+            Some("xyz")
+        );
+        assert!(file_id("https://evil.example/v1beta/files/abc:download").is_none());
+        assert!(file_id("http://generativelanguage.googleapis.com/v1beta/files/abc").is_none());
+        assert!(file_id("https://generativelanguage.googleapis.com/v1beta/other").is_none());
+    }
+
+    #[test]
+    fn file_state_parsing() {
+        assert_eq!(
+            parse_file_state(r#"{"state":"ACTIVE"}"#).unwrap(),
+            FileState::Ready
+        );
+        assert_eq!(
+            parse_file_state(r#"{"state":"PROCESSING"}"#).unwrap(),
+            FileState::Processing
+        );
+        assert_eq!(
+            parse_file_state(r#"{"state":"FAILED"}"#).unwrap(),
+            FileState::Failed
+        );
+        assert_eq!(parse_file_state("{}").unwrap(), FileState::Ready);
+        assert!(parse_file_state("nope").is_err());
+    }
+
+    #[test]
+    fn video_prices() {
+        assert_eq!(video_price_per_second("720p"), Some(0.07));
+        assert_eq!(video_price_per_second("4k"), Some(0.209));
+        assert_eq!(video_price_per_second("2k"), None);
     }
 }
