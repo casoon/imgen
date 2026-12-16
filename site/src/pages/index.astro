@@ -5,6 +5,7 @@ import {
   Button,
   CodeBlock,
   Faq,
+  Features,
   Hero,
   Install,
   Quickstart,
@@ -51,34 +52,110 @@ const alternates = [
 <Base alternates={alternates}>
   <Hero
     frame="glow-edge"
-    title="Image series, built from a project manifest."
-    lead="imgen reads a YAML manifest of assets and scenes, plans what has to be generated and runs only that, on Replicate or on a local model. It keeps every candidate, lets you review and select, and exports the chosen images with a storyboard."
+    title="Images from a text prompt, on the command line."
+    lead="imgen is a command-line tool that turns a text prompt into an image file. It sends the prompt to a cloud service (Replicate, Google Gemini or Higgsfield) or runs a model on your own machine, and saves the result as PNG or WebP."
   >
+    <img class="hero-mark" src={url('imgen-mark.svg')} width="72" height="72" alt="" />
     <Install commands={commands.install} />
     <Badges>
       <Badge>MIT</Badge>
       <Badge>v{config.version}</Badge>
       <Badge>Rust CLI</Badge>
-      <Badge>macOS + Linux</Badge>
+      <Badge>macOS, Linux, Windows</Badge>
     </Badges>
-    <picture slot="output" class="hero-out">
-      <source media="(max-width: 640px)" srcset={planNarrowSvg} width="410.4" height="260" />
-      <img class="terminal-demo plan" src={planSvg} width="696" height="206" alt="Terminal: imgen plan my-project --backend replicate prints the plan 44f2703b46e9 for project my-project. Scenes harbor (output/harbor.png) and lighthouse (output/lighthouse.png) are both marked create with 1 job each, reason: no lock entry, the scene was never built. Summary: 2 jobs to run; create 2, update 0, unchanged 0, missing 0, blocked 0, orphan 0. Estimate: time unknown, cost unknown." />
-    </picture>
+    <Fragment slot="output">
+      <figure class="hero-gallery">
+        <ul>
+          {
+            strip.map((img) => (
+              <li>
+                <a href={img.href}>
+                  <img
+                    src={img.image?.src}
+                    width={img.image?.width}
+                    height={img.image?.height}
+                    alt={img.alt}
+                    decoding="async"
+                  />
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+        <figcaption>Generated with imgen, prompts in the showcase.</figcaption>
+      </figure>
+    </Fragment>
   </Hero>
 
   <StatBand
     items={[
+      { value: stats.providers, label: 'cloud providers, chosen with --provider' },
       { value: stats.projectCommands, label: 'project subcommands, from init to export' },
-      { value: stats.exitCodes, label: 'documented exit codes, 3 meaning work is left' },
       { value: stats.mcpTools, label: 'MCP tools for the same project' },
       { value: stats.releaseTargets, label: 'prebuilt release targets' },
     ]}
   />
 
+  <Section
+    title="How it works"
+    lead="You give imgen a prompt and, if you like, a provider and a model. imgen sends the job to that provider, waits for the image and saves it. Without `--provider` it uses Replicate. The local worker is an experimental backend for projects (see below)."
+  >
+    <Diagram name="how-it-works" format="svg" narrow={{ width: 456, height: 520 }} />
+  </Section>
+
+  <Features
+    heading="Which provider needs what"
+    items={[
+      {
+        title: 'Replicate (default)',
+        body: 'Any Replicate model that takes a prompt; default `black-forest-labs/flux-1.1-pro`. Needs a Replicate account and an API token in `REPLICATE_API_TOKEN`. Replicate bills each prediction to that account.',
+      },
+      {
+        title: 'Gemini',
+        body: 'Fixed list of Google models; default `gemini-nano-banana-3` (Nano Banana 3). Needs a key from Google AI Studio in `GEMINI_API_KEY`. Image output has no free tier and needs the paid Gemini API tier. Also required by `imgen layers`.',
+      },
+      {
+        title: 'Higgsfield',
+        body: 'Fixed list of models; default `higgsfield-ai/soul/v2/standard`. Needs a key id and a secret from console.higgsfield.ai in `HF_API_KEY_ID` and `HF_API_KEY_SECRET`. The API bills a prepaid USD balance of its own, separate from the website plans.',
+      },
+      {
+        title: 'Local (experimental)',
+        body: 'Projects only, with `--backend local`. MFLUX on a Mac with Apple Silicon has run; the diffusers engine for NVIDIA has not yet run on hardware. Needs no account, sends nothing out, and needs a downloaded model.',
+      },
+    ]}
+  />
+
+  <Quickstart
+    lead="From install to a first image in three steps. The key is read from the environment; on macOS also from the keychain."
+    steps={[
+      'Install imgen with the install script above, a release archive or Cargo, and check it with <code>imgen --version</code>.',
+      'Create an account with a provider and store its key, for example in <code>REPLICATE_API_TOKEN</code> or <code>GEMINI_API_KEY</code>.',
+      'Run <code>imgen "A sunset over the ocean" --out sunset.png</code>; add <code>--provider gemini</code> or <code>--provider higgsfield</code> to switch.',
+    ]}
+  >
+    <CodeBlock code={commands.firstImage} lang="shell" title="terminal" label="Shell" wrap />
+    <p class="note">
+      Where to get the keys: <a href={url('docs/getting-started/api-token/')}>API token</a> in the docs.
+    </p>
+  </Quickstart>
+
   <Split
-    title="Projects are YAML manifests"
-    lead="A project is a versioned YAML file (`imgen.yaml`) with visual resources (figures, places, objects, styles with state variants), scenes, profiles and outputs. `imgen validate` reports unknown fields, duplicate ids, missing references and cycles with file, line and path; `imgen init` writes this example."
+    eyebrow="Needs GEMINI_API_KEY"
+    title="Layers: one photo, several parallax layers"
+    lead="`imgen layers` splits an existing photo into an opaque background and one transparent layer per object, using Nano Banana 3 on Gemini. Stacked in the same position the layers give the photo again; moved against each other at different speeds they give a parallax effect on a web page. `--subjects` names 1 to 6 objects; without it the model chooses 3 to 6."
+    points={[
+      'The photo is sent to Google Gemini, so it leaves your machine.',
+      'Each layer is billed as one image, about $0.05 at 2K; the call takes a few minutes.',
+      'The background behind a removed object is invented by the model, so check the edges.',
+    ]}
+    links={[{ label: 'Layers guide', href: url('docs/guides/layers/') }]}
+  >
+    <CodeBlock code={commands.layers} lang="shell" title="terminal" label="Shell" wrap />
+  </Split>
+
+  <Split
+    title="Projects: image series from a YAML manifest"
+    lead="For series of images that belong together, a project replaces single prompts. Projects run with Replicate or the local backend. A project is a versioned YAML file (`imgen.yaml`) with visual resources (figures, places, objects, styles with state variants), scenes, profiles and outputs. `imgen validate` reports unknown fields, duplicate ids, missing references and cycles with file, line and path; `imgen init` writes this example."
     points={[
       'Scenes resolve in the order scene, profile, default and are never resized silently.',
       'Reference images are ordered by role and priority and rejected when a model takes fewer.',
@@ -94,6 +171,11 @@ const alternates = [
     lead="`plan` shows what would run and sends nothing. `apply` runs only the planned jobs and records the result in a lockfile. `review` compares the candidates, `export` writes the selected images."
   >
     <Diagram name="project-flow" format="svg" narrow={{ width: 320, height: 620 }} />
+    <picture>
+      <source media="(max-width: 640px)" srcset={planNarrowSvg} width="410.4" height="260" />
+      <img class="terminal-demo plan" src={planSvg} width="696" height="206" alt="Terminal: imgen plan my-project --backend replicate prints the plan 44f2703b46e9 for project my-project. Scenes harbor (output/harbor.png) and lighthouse (output/lighthouse.png) are both marked create with 1 job each, reason: no lock entry, the scene was never built. Summary: 2 jobs to run; create 2, update 0, unchanged 0, missing 0, blocked 0, orphan 0. Estimate: time unknown, cost unknown." />
+    </picture>
+    <CodeBlock code={commands.firstSteps} lang="shell" title="terminal" label="Shell" />
     <p class="note">
       Fingerprints cover the resolved request, reference bytes, model revision and backend
       version. <code>imgen.lock</code> is portable and deterministic; a second <code>apply</code> runs no job.
@@ -188,8 +270,8 @@ const alternates = [
   </Split>
 
   <Split
-    title="Single prompts and JSON batches still work"
-    lead="The original usage is unchanged: one prompt, or a JSON prompt file with shared defaults. imgen reads each Replicate model's input schema to send the size as exact pixels, the closest allowed aspect ratio, or plain width and height. `imgen convert batch.json` turns a batch into a project manifest, or names the job that does not fit."
+    title="Single prompts and JSON batches"
+    lead="One prompt, or a JSON prompt file with shared defaults. `provider` and `model` can be set per job, so one batch can mix providers; each provider used needs its key. On Replicate, imgen reads each model's input schema to send the size as exact pixels, the closest allowed aspect ratio, or plain width and height. `imgen convert batch.json` turns a batch into a project manifest, or names the job that does not fit."
     links={[
       { label: 'Batch mode', href: url('docs/guides/batch-mode/') },
       { label: 'Schema detection', href: url('docs/guides/schema-detection/') },
@@ -238,26 +320,31 @@ const alternates = [
     </ul>
   </Section>
 
-  <Quickstart
-    lead="From install to a first plan. Planning needs no token; generating does."
-    steps={[
-      'Install imgen with the install script, a release archive or Cargo.',
-      'Create an example project with <code>imgen init</code> and check it with <code>imgen plan</code>.',
-      'Export <code>REPLICATE_API_TOKEN</code> and run <code>imgen apply --backend replicate</code>.',
-    ]}
-  >
-    <CodeBlock code={commands.firstSteps} lang="shell" title="terminal" label="Shell" />
-  </Quickstart>
-
   <Faq
     items={[
       {
-        q: 'Does imgen plan need a token or send anything?',
-        a: 'No. plan, status and validate read files only; plan starts nothing and writes nothing. Only submitting a job needs REPLICATE_API_TOKEN.',
+        q: 'Which provider should I pick?',
+        a: 'imgen does not rank providers. Replicate is the default and takes any model that accepts a prompt. Gemini and Higgsfield each offer a fixed list of models, and `imgen layers` runs on Gemini only. The model you want and the account you have or are willing to create decide.',
+      },
+      {
+        q: 'Do I need a GPU?',
+        a: 'Not for Replicate, Gemini or Higgsfield: the model runs at the provider. Only the experimental local backend (MFLUX on Apple Silicon, diffusers on NVIDIA) computes on your own machine.',
+      },
+      {
+        q: 'Does it cost anything?',
+        a: 'The providers bill each job to the account of the key. On Gemini, image output has no free tier; Higgsfield bills a prepaid balance of its own. imgen estimates costs only from your own price list and leaves them unknown otherwise.',
+      },
+      {
+        q: 'Where do I store the key?',
+        a: "In the provider's environment variable, for example `REPLICATE_API_TOKEN` or `GEMINI_API_KEY`. On macOS imgen also reads the key from the keychain when the variable is unset; the service name is the variable name.",
+      },
+      {
+        q: 'Does imgen plan need a key or send anything?',
+        a: "No. plan, status and validate read files only; plan starts nothing and writes nothing. Only submitting a job needs the provider's key.",
       },
       {
         q: 'When does imgen talk to a cloud service?',
-        a: 'Only with --backend replicate or backend.allow_cloud: true in the manifest. Without either, the plan marks cloud jobs as blocked. --backend local never enables a cloud backend.',
+        a: 'Single prompts, batches and `imgen layers` always send to the chosen provider. Projects only with --backend replicate or backend.allow_cloud: true in the manifest; without either, the plan marks cloud jobs as blocked. --backend local never enables a cloud backend.',
       },
       {
         q: 'Is local generation tested?',
@@ -297,12 +384,44 @@ const alternates = [
   .terminal-demo.xwide {
     max-width: 1066px;
   }
+  .hero-gallery {
+    margin: 0;
+  }
+  .hero-gallery ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .hero-gallery img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 10px;
+  }
+  .hero-gallery figcaption {
+    margin-top: 10px;
+    font-size: 14px;
+  }
+  .hero-mark {
+    display: block;
+    width: 72px;
+    height: 72px;
+    margin: 0 0 20px;
+  }
   .hero-out {
     text-align: left;
   }
   .note {
     margin: 16px 0 0;
     font-size: 14.5px;
+  }
+  .note a {
+    text-decoration: underline;
   }
   .links {
     margin-top: 16px;

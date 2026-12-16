@@ -5,6 +5,7 @@ import {
   Button,
   CodeBlock,
   Faq,
+  Features,
   Hero,
   Install,
   Quickstart,
@@ -52,35 +53,112 @@ const alternates = [
   <Hero
     frame="glow-edge"
     lang="de"
-    title="Bildserien, gebaut aus einem Projektmanifest."
-    lead="imgen liest ein YAML-Manifest aus Assets und Szenen, plant, was erzeugt werden muss, und führt nur das aus, bei Replicate oder mit einem lokalen Modell. Jeder Kandidat bleibt erhalten, wird geprüft und ausgewählt; exportiert werden die gewählten Bilder samt Storyboard."
+    title="Bilder aus einem Text-Prompt, auf der Kommandozeile."
+    lead="imgen ist ein Kommandozeilenwerkzeug, das aus einem Text-Prompt eine Bilddatei macht. Es sendet den Prompt an einen Cloud-Dienst (Replicate, Google Gemini oder Higgsfield) oder lässt ein Modell auf dem eigenen Rechner laufen und speichert das Ergebnis als PNG oder WebP."
   >
-    <Install commands={commands.install} />
+    <img class="hero-mark" src={url('imgen-mark.svg')} width="72" height="72" alt="" />
+    <Install commands={commands.install} label="Installation" />
     <Badges>
       <Badge>MIT</Badge>
       <Badge>v{config.version}</Badge>
       <Badge>Rust-CLI</Badge>
-      <Badge>macOS + Linux</Badge>
+      <Badge>macOS, Linux, Windows</Badge>
     </Badges>
-    <picture slot="output" class="hero-out">
-      <source media="(max-width: 640px)" srcset={planNarrowSvg} width="410.4" height="260" />
-      <img class="terminal-demo plan" src={planSvg} width="696" height="206" alt="Terminal: imgen plan my-project --backend replicate gibt den Plan 44f2703b46e9 für das Projekt my-project aus. Die Szenen harbor (output/harbor.png) und lighthouse (output/lighthouse.png) stehen beide auf create mit je einem Job, Begründung: no lock entry, the scene was never built. Summe: 2 job(s) to run; create 2, update 0, unchanged 0, missing 0, blocked 0, orphan 0. Schätzung: Zeit und Kosten unbekannt (unknown)." />
-    </picture>
+    <Fragment slot="output">
+      <figure class="hero-gallery">
+        <ul>
+          {
+            strip.map((img) => (
+              <li>
+                <a href={img.href}>
+                  <img
+                    src={img.image?.src}
+                    width={img.image?.width}
+                    height={img.image?.height}
+                    alt={img.alt}
+                    decoding="async"
+                  />
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+        <figcaption>Mit imgen erzeugt, Prompts im Showcase.</figcaption>
+      </figure>
+    </Fragment>
   </Hero>
 
   <StatBand
     lang="de"
     items={[
+      { value: stats.providers, label: 'Cloud-Anbieter, gewählt mit --provider' },
       { value: stats.projectCommands, label: 'Projekt-Unterbefehle, von init bis export' },
-      { value: stats.exitCodes, label: 'dokumentierte Exit-Codes, 3 steht für offene Arbeit' },
       { value: stats.mcpTools, label: 'MCP-Tools für dasselbe Projekt' },
       { value: stats.releaseTargets, label: 'vorgebaute Release-Ziele' },
     ]}
   />
 
+  <Section
+    title="So funktioniert es"
+    lead="imgen erhält einen Prompt und auf Wunsch einen Anbieter und ein Modell, sendet den Job an diesen Anbieter, wartet auf das Bild und speichert es. Ohne `--provider` nutzt es Replicate. Der lokale Worker ist ein experimentelles Backend für Projekte (siehe unten)."
+  >
+    <Diagram name="how-it-works" format="svg" narrow={{ width: 456, height: 520 }} />
+  </Section>
+
+  <Features
+    heading="Was welcher Anbieter braucht"
+    items={[
+      {
+        title: 'Replicate (default)',
+        body: 'Jedes Replicate-Modell, das einen Prompt annimmt; Standard `black-forest-labs/flux-1.1-pro`. Braucht ein Replicate-Konto und einen API-Token in `REPLICATE_API_TOKEN`. Replicate berechnet jede Vorhersage diesem Konto.',
+      },
+      {
+        title: 'Gemini',
+        body: 'Feste Liste von Google-Modellen; Standard `gemini-nano-banana-3` (Nano Banana 3). Braucht einen Schlüssel aus Google AI Studio in `GEMINI_API_KEY`. Die Bildausgabe hat kein kostenloses Kontingent und braucht die kostenpflichtige Gemini-API-Stufe. Auch `imgen layers` setzt ihn voraus.',
+      },
+      {
+        title: 'Higgsfield',
+        body: 'Feste Liste von Modellen; Standard `higgsfield-ai/soul/v2/standard`. Braucht Schlüssel-ID und Secret von console.higgsfield.ai in `HF_API_KEY_ID` und `HF_API_KEY_SECRET`. Die API rechnet über ein eigenes Prepaid-Guthaben in USD ab, getrennt von den Tarifen der Website.',
+      },
+      {
+        title: 'Lokal (experimentell)',
+        body: 'Nur für Projekte, mit `--backend local`. MFLUX auf einem Mac mit Apple Silicon lief; die diffusers-Engine für NVIDIA lief bisher nicht auf Hardware. Braucht kein Konto, sendet nichts nach außen und braucht ein heruntergeladenes Modell.',
+      },
+    ]}
+  />
+
+  <Quickstart
+    lang="de"
+    lead="Von der Installation zum ersten Bild in drei Schritten. Der Schlüssel wird aus der Umgebung gelesen, unter macOS auch aus dem Schlüsselbund."
+    steps={[
+      'imgen mit dem Install-Skript oben, einem Release-Archiv oder Cargo installieren und mit <code>imgen --version</code> prüfen.',
+      'Bei einem Anbieter ein Konto anlegen und dessen Schlüssel ablegen, etwa in <code>REPLICATE_API_TOKEN</code> oder <code>GEMINI_API_KEY</code>.',
+      '<code>imgen "A sunset over the ocean" --out sunset.png</code> ausführen; mit <code>--provider gemini</code> oder <code>--provider higgsfield</code> wechselt der Anbieter.',
+    ]}
+  >
+    <CodeBlock code={commands.firstImage} lang="shell" title="Terminal" label="Shell" wrap />
+    <p class="note">
+      Wo es die Schlüssel gibt: <a href={url('docs/getting-started/api-token/')}>API-Token</a> in der Doku (englisch).
+    </p>
+  </Quickstart>
+
   <Split
-    title="Projekte sind YAML-Manifeste"
-    lead="Ein Projekt ist eine versionierte YAML-Datei (`imgen.yaml`) mit visuellen Ressourcen (Figuren, Orte, Objekte, Stile mit Zustandsvarianten), Szenen, Profilen und Ausgaben. `imgen validate` meldet unbekannte Felder, doppelte IDs, fehlende Referenzen und Zyklen mit Datei, Zeile und Pfad; `imgen init` schreibt dieses Beispiel."
+    eyebrow="Braucht GEMINI_API_KEY"
+    title="Layers: ein Foto, mehrere Parallax-Ebenen"
+    lead="`imgen layers` zerlegt ein vorhandenes Foto mit Nano Banana 3 auf Gemini in einen deckenden Hintergrund und je eine transparente Ebene pro Objekt. Am selben Ort gestapelt ergeben die Ebenen wieder das Foto; mit unterschiedlicher Geschwindigkeit gegeneinander bewegt ergeben sie auf einer Webseite einen Parallax-Effekt. `--subjects` nennt 1 bis 6 Objekte; ohne die Angabe wählt das Modell 3 bis 6."
+    points={[
+      'Das Foto wird an Google Gemini gesendet und verlässt den Rechner.',
+      'Jede Ebene wird als ein Bild berechnet, etwa 0,05 US-Dollar bei 2K; der Aufruf dauert einige Minuten.',
+      'Der Hintergrund hinter einem entfernten Objekt wird vom Modell erfunden; die Kanten sollten geprüft werden.',
+    ]}
+    links={[{ label: 'Layers-Anleitung (englisch)', href: url('docs/guides/layers/') }]}
+  >
+    <CodeBlock code={commands.layers} lang="shell" title="Terminal" label="Shell" wrap />
+  </Split>
+
+  <Split
+    title="Projekte: Bildserien aus einem YAML-Manifest"
+    lead="Für Bildserien, die zusammengehören, ersetzt ein Projekt einzelne Prompts. Projekte laufen mit Replicate oder dem lokalen Backend. Ein Projekt ist eine versionierte YAML-Datei (`imgen.yaml`) mit visuellen Ressourcen (Figuren, Orte, Objekte, Stile mit Zustandsvarianten), Szenen, Profilen und Ausgaben. `imgen validate` meldet unbekannte Felder, doppelte IDs, fehlende Referenzen und Zyklen mit Datei, Zeile und Pfad; `imgen init` schreibt dieses Beispiel."
     points={[
       'Szenen werden in der Reihenfolge Szene, Profil, Standard aufgelöst und nie stillschweigend skaliert.',
       'Referenzbilder sind nach Rolle und Priorität geordnet und werden abgelehnt, wenn ein Modell weniger aufnimmt.',
@@ -96,6 +174,11 @@ const alternates = [
     lead="`plan` zeigt, was laufen würde, und sendet nichts. `apply` führt nur die geplanten Jobs aus und hält das Ergebnis in einer Lockdatei fest. `review` vergleicht die Kandidaten, `export` schreibt die gewählten Bilder."
   >
     <Diagram name="project-flow-de" format="svg" narrow={{ width: 320, height: 620 }} />
+    <picture>
+      <source media="(max-width: 640px)" srcset={planNarrowSvg} width="410.4" height="260" />
+      <img class="terminal-demo plan" src={planSvg} width="696" height="206" alt="Terminal: imgen plan my-project --backend replicate gibt den Plan 44f2703b46e9 für das Projekt my-project aus. Die Szenen harbor (output/harbor.png) und lighthouse (output/lighthouse.png) stehen beide auf create mit je einem Job, Begründung: no lock entry, the scene was never built. Summe: 2 job(s) to run; create 2, update 0, unchanged 0, missing 0, blocked 0, orphan 0. Schätzung: Zeit und Kosten unbekannt (unknown)." />
+    </picture>
+    <CodeBlock code={commands.firstSteps} lang="shell" title="Terminal" label="Shell" />
     <p class="note">
       Fingerprints umfassen die aufgelöste Anfrage, die Bytes der Referenzen, die Modellrevision
       und die Backend-Version. <code>imgen.lock</code> ist portabel und deterministisch; ein
@@ -191,8 +274,8 @@ const alternates = [
   </Split>
 
   <Split
-    title="Einzelne Prompts und JSON-Batches laufen weiter"
-    lead="Die ursprüngliche Nutzung ist unverändert: ein Prompt oder eine JSON-Prompt-Datei mit gemeinsamen Standardwerten. imgen liest das Eingabeschema jedes Replicate-Modells und sendet die Größe als exakte Pixel, als nächstes erlaubtes Seitenverhältnis oder als Breite und Höhe. `imgen convert batch.json` macht aus einem Batch ein Projektmanifest oder nennt den Job, der nicht passt."
+    title="Einzelne Prompts und JSON-Batches"
+    lead="Ein Prompt oder eine JSON-Prompt-Datei mit gemeinsamen Standardwerten. `provider` und `model` lassen sich je Job setzen, ein Batch kann also Anbieter mischen; jeder genutzte Anbieter braucht seinen Schlüssel. Bei Replicate liest imgen das Eingabeschema jedes Modells und sendet die Größe als exakte Pixel, als nächstes erlaubtes Seitenverhältnis oder als Breite und Höhe. `imgen convert batch.json` macht aus einem Batch ein Projektmanifest oder nennt den Job, der nicht passt."
     links={[
       { label: 'Batch-Modus (englisch)', href: url('docs/guides/batch-mode/') },
       { label: 'Schema-Erkennung (englisch)', href: url('docs/guides/schema-detection/') },
@@ -241,28 +324,32 @@ const alternates = [
     </ul>
   </Section>
 
-  <Quickstart
-    lang="de"
-    lead="Von der Installation bis zum ersten Plan. Planen braucht keinen Token, Erzeugen schon."
-    steps={[
-      'imgen per Install-Skript, Release-Archiv oder Cargo installieren.',
-      'Mit <code>imgen init</code> ein Beispielprojekt anlegen und mit <code>imgen plan</code> prüfen.',
-      '<code>REPLICATE_API_TOKEN</code> setzen und <code>imgen apply --backend replicate</code> ausführen.',
-    ]}
-  >
-    <CodeBlock code={commands.firstSteps} lang="shell" title="Terminal" label="Shell" />
-  </Quickstart>
-
   <Faq
     lang="de"
     items={[
       {
-        q: 'Braucht imgen plan einen Token oder sendet es etwas?',
-        a: 'Nein. plan, status und validate lesen nur Dateien; plan startet nichts und schreibt nichts. Nur das Absenden eines Jobs braucht REPLICATE_API_TOKEN.',
+        q: 'Welchen Anbieter soll ich wählen?',
+        a: 'imgen bewertet die Anbieter nicht. Replicate ist der Standard und nimmt jedes Modell, das einen Prompt annimmt. Gemini und Higgsfield bieten je eine feste Modellliste; `imgen layers` läuft nur mit Gemini. Den Ausschlag geben das gewünschte Modell und das vorhandene oder neu anzulegende Konto.',
+      },
+      {
+        q: 'Brauche ich eine GPU?',
+        a: 'Nein, nicht für Replicate, Gemini und Higgsfield: Dort läuft das Modell beim Anbieter. Nur das experimentelle lokale Backend (MFLUX auf Apple Silicon, diffusers auf NVIDIA) rechnet auf dem eigenen Rechner.',
+      },
+      {
+        q: 'Kostet das etwas?',
+        a: 'Die Anbieter berechnen jeden Job dem Konto des Schlüssels. Bei Gemini hat die Bildausgabe kein kostenloses Kontingent; Higgsfield rechnet über ein eigenes Prepaid-Guthaben ab. imgen schätzt Kosten nur aus der eigenen Preisliste und lässt sie sonst unbekannt.',
+      },
+      {
+        q: 'Wo lege ich den Schlüssel ab?',
+        a: 'In der Umgebungsvariablen des Anbieters, etwa `REPLICATE_API_TOKEN` oder `GEMINI_API_KEY`. Unter macOS liest imgen den Schlüssel auch aus dem Schlüsselbund, wenn die Variable fehlt; der Dienstname ist der Variablenname.',
+      },
+      {
+        q: 'Braucht imgen plan einen Schlüssel oder sendet es etwas?',
+        a: 'Nein. plan, status und validate lesen nur Dateien; plan startet nichts und schreibt nichts. Nur das Absenden eines Jobs braucht den Schlüssel des Anbieters.',
       },
       {
         q: 'Wann spricht imgen mit einem Cloud-Dienst?',
-        a: 'Nur mit --backend replicate oder backend.allow_cloud: true im Manifest. Ohne beides markiert der Plan Cloud-Jobs als blockiert. --backend local schaltet nie ein Cloud-Backend frei.',
+        a: 'Einzelne Prompts, Batches und `imgen layers` senden immer an den gewählten Anbieter. Projekte nur mit --backend replicate oder backend.allow_cloud: true im Manifest; ohne beides markiert der Plan Cloud-Jobs als blockiert. --backend local schaltet nie ein Cloud-Backend frei.',
       },
       {
         q: 'Ist die lokale Erzeugung getestet?',
@@ -302,12 +389,44 @@ const alternates = [
   .terminal-demo.xwide {
     max-width: 1066px;
   }
+  .hero-gallery {
+    margin: 0;
+  }
+  .hero-gallery ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .hero-gallery img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 10px;
+  }
+  .hero-gallery figcaption {
+    margin-top: 10px;
+    font-size: 14px;
+  }
+  .hero-mark {
+    display: block;
+    width: 72px;
+    height: 72px;
+    margin: 0 0 20px;
+  }
   .hero-out {
     text-align: left;
   }
   .note {
     margin: 16px 0 0;
     font-size: 14.5px;
+  }
+  .note a {
+    text-decoration: underline;
   }
   .links {
     margin-top: 16px;

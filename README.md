@@ -1,14 +1,32 @@
 # imgen
 
-CLI tool to generate images via the [Replicate API](https://replicate.com/), Google's Gemini API or Higgsfield. Works with any image generation model on Replicate; Gemini and Higgsfield offer a fixed list of models.
-
-**Status:** in active development. Single prompts and JSON batches run against Replicate, Gemini or
-Higgsfield; projects run against the Replicate API; the local backend is experimental: MFLUX on Apple Silicon has run with FLUX.2 klein 4B,
-the diffusers engine for NVIDIA has not yet run on real hardware.
+imgen is a command-line tool that turns a text prompt into an image file. It sends the prompt to
+a cloud provider (Replicate, Google Gemini or Higgsfield, chosen with `--provider`) or runs a model
+on your own machine, and saves the result as PNG or WebP.
 
 **Website and documentation:** [casoon.github.io/imgen](https://casoon.github.io/imgen/)
 
-Default provider: Replicate, default model: [black-forest-labs/flux-1.1-pro](https://replicate.com/black-forest-labs/flux-1.1-pro)
+**Status:** in active development. Single prompts and JSON batches run against Replicate, Gemini or
+Higgsfield (one batch can mix them). Projects run against Replicate or the local backend, which is
+experimental: MFLUX on Apple Silicon has run with FLUX.2 klein 4B, the diffusers engine for NVIDIA
+has not yet run on real hardware.
+
+## What it does
+
+- **Single images and batches:** `imgen "A sunset over the ocean" --out sunset.png`, or a JSON
+  prompt file with shared defaults. Default provider: Replicate, default model
+  [black-forest-labs/flux-1.1-pro](https://replicate.com/black-forest-labs/flux-1.1-pro).
+- **Three cloud providers:** `--provider replicate|gemini|higgsfield`. Each needs an account and
+  its own key in the environment (see [Setup](#setup)); on macOS imgen also reads the key from the
+  keychain when the variable is unset.
+- **Layers:** `imgen layers` splits a photo into a background and transparent object layers for
+  parallax effects, with Nano Banana 3 on Gemini.
+- **Crops:** one master image, many formats (Open Graph, Pinterest, 16:9 and more).
+- **Projects:** a YAML manifest of scenes that is planned, built, reviewed and exported like
+  software; only what changed is generated again.
+- **Local models, library, HTTP API and MCP server** for the project workflow.
+
+The site explains the first steps for beginners; the sections below list the details.
 
 ## Supported models
 
