@@ -65,10 +65,10 @@ mv imgen-aarch64-apple-darwin/imgen ~/.local/bin/
 <div slot="cargo">
 
 ```sh
-cargo install --git https://github.com/casoon/imgen
+cargo install imgen-cli
 ```
 
-Needs a Rust toolchain. TLS uses rustls, so no OpenSSL is required.
+The crate is called `imgen-cli`, the command it installs is `imgen`. Needs a Rust toolchain. TLS uses rustls, so no OpenSSL is required.
 
 </div>
 <div slot="source">
@@ -85,8 +85,8 @@ For the smaller binary the release archives ship (thin LTO, slower to build), ru
 </div>
 </Tabs>
 
-<Callout type="caution">imgen is not published on crates.io. The crate named `imgen` there is a
-different project, so `cargo install imgen` installs something else.</Callout>
+<Callout type="caution">On crates.io imgen is published as `imgen-cli`. The crate named `imgen`
+there is a different project, so `cargo install imgen` installs something else.</Callout>
 
 ## Verify the install
 

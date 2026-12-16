@@ -116,7 +116,14 @@ shasum -a 256 -c imgen-aarch64-apple-darwin.tar.gz.sha256
 gh attestation verify imgen-aarch64-apple-darwin.tar.gz --repo casoon/imgen
 ```
 
-### From source
+### From crates.io or source
+
+```bash
+cargo install imgen-cli
+```
+
+The crate is called `imgen-cli` (the name `imgen` on crates.io belongs to another project); the
+command it installs is `imgen`. From the latest source:
 
 ```bash
 cargo install --git https://github.com/casoon/imgen
