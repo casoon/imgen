@@ -7,22 +7,27 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Added
 
-- **Security:** On macOS, API keys are read from the keychain when the environment variable is
-  not set (service name = variable name, e.g. `GEMINI_API_KEY`). Details:
-  [macOS keychain](https://casoon.github.io/imgen/docs/getting-started/api-token/#macos-keychain).
+- **Layers:** `imgen layers` splits a photo into an opaque background and transparent object
+  layers with Nano Banana 3 (Gemini), e.g. for parallax. Details:
+  [Layers](https://casoon.github.io/imgen/docs/guides/layers/).
 - **Providers:** `--provider gemini` generates with Google's Gemini image models (Nano Banana 3 by
   default, key in `GEMINI_API_KEY`), `--provider higgsfield` with Higgsfield's API
   (`HF_API_KEY_ID`, `HF_API_KEY_SECRET`). Prompt files take `provider` per job or in `defaults`,
   so one batch can mix providers. Details: [Models](https://casoon.github.io/imgen/docs/guides/models/).
-- **Layers:** `imgen layers` splits a photo into an opaque background and transparent object
-  layers with Nano Banana 3 (Gemini), e.g. for parallax. Details:
-  [Layers](https://casoon.github.io/imgen/docs/guides/layers/).
+- **Security:** On macOS, API keys are read from the keychain when the environment variable is
+  not set (service name = variable name, e.g. `GEMINI_API_KEY`). Details:
+  [macOS keychain](https://casoon.github.io/imgen/docs/getting-started/api-token/#macos-keychain).
 
 ### Changed
 
 - **CLI:** `--model` has no fixed default any more; without it each provider uses its own
   default model (Replicate keeps `black-forest-labs/flux-1.1-pro`).
 - **Security:** Google API keys (`AIza…`) are redacted from error output like the other tokens.
+
+### Fixed
+
+- **Providers:** a rate limit with a long `Retry-After` (a used-up daily quota) ends the job with
+  the provider's message instead of waiting for hours.
 
 ## [0.5.0] - 2026-12-15
 
