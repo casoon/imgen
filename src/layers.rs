@@ -10,7 +10,7 @@ use std::time::Duration;
 use anyhow::{bail, Context, Result};
 use reqwest::Client;
 
-use crate::backend::gemini::{decompose_aspect_ratio, GeminiBackend, DEFAULT_MODEL};
+use crate::backend::gemini::{decompose_aspect_ratio, prepare_input, GeminiBackend, DEFAULT_MODEL};
 use crate::backend::Locality;
 use crate::security::{ensure_egress, missing_secret, redact, secrets, CloudConsent, SecretStore};
 
@@ -150,28 +150,6 @@ fn check_overwrite(dir: &Path, force: bool) -> Result<()> {
         }
     }
     Ok(())
-}
-
-/// The bytes to upload and their MIME type: JPEG, PNG and WebP as they are, anything else as PNG.
-pub(crate) fn prepare_input(bytes: Vec<u8>) -> Result<(Vec<u8>, &'static str, u32, u32)> {
-    let mime = match image::guess_format(&bytes) {
-        Ok(image::ImageFormat::Jpeg) => Some("image/jpeg"),
-        Ok(image::ImageFormat::Png) => Some("image/png"),
-        Ok(image::ImageFormat::WebP) => Some("image/webp"),
-        _ => None,
-    };
-    if let Some(mime) = mime {
-        let (w, h) = image::ImageReader::new(std::io::Cursor::new(&bytes))
-            .with_guessed_format()?
-            .into_dimensions()
-            .context("Failed to read the image size")?;
-        return Ok((bytes, mime, w, h));
-    }
-    let img = image::load_from_memory(&bytes).context("Failed to decode the image")?;
-    let mut png = Vec::new();
-    img.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
-        .context("Failed to re-encode the image as PNG")?;
-    Ok((png, "image/png", img.width(), img.height()))
 }
 
 /// Lossless WebP of a PNG, alpha kept.

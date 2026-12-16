@@ -39,13 +39,18 @@ pub struct Cli {
     #[arg(long)]
     pub model: Option<String>,
 
-    /// Output width in pixels.
-    #[arg(long, default_value_t = 1024)]
-    pub width: u32,
+    /// Input photo(s) the model edits or uses as reference (repeatable; Gemini only). Without
+    /// --width/--height the result keeps the first photo's aspect ratio, at most 2048 px.
+    #[arg(long, value_name = "PATH")]
+    pub image: Vec<PathBuf>,
 
-    /// Output height in pixels.
-    #[arg(long, default_value_t = 768)]
-    pub height: u32,
+    /// Output width in pixels [default: 1024].
+    #[arg(long)]
+    pub width: Option<u32>,
+
+    /// Output height in pixels [default: 768].
+    #[arg(long)]
+    pub height: Option<u32>,
 
     /// Output file path (only used for single-prompt mode).
     #[arg(long, default_value = "output.png")]

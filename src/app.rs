@@ -322,8 +322,13 @@ async fn run() -> Result<u8> {
             eprintln!("\n[{}/{}]", i + 1, jobs.len());
         }
 
-        let req = request_for(job, &cli);
+        let mut req = request_for(job, &cli);
         let provider = provider_for(job, &cli);
+        if let Err(e) = crate::batch::fit_to_image(&mut req, job, &cli) {
+            eprintln!("Error: {e:#}");
+            had_error = true;
+            continue;
+        }
 
         let saved = generate_image(backend_for(provider), &req, &job.out, poll(provider)).await;
         let result = match (saved, &crops[i]) {

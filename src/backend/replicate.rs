@@ -599,6 +599,24 @@ mod tests {
     }
 
     #[test]
+    fn input_images_are_refused_with_the_reference_image_error() {
+        let caps = Capabilities::default();
+        let r = GenerationRequest {
+            prompt: "p".into(),
+            model: "o/m".into(),
+            width: 64,
+            height: 64,
+            output_format: OutputFormat::Png,
+            references: vec![PathBuf::from("photo.jpg")],
+            seed: None,
+            steps: None,
+        };
+        let err = crate::backend::validate_request("replicate", &r, &caps).unwrap_err();
+        assert!(err.to_string().contains("reference images"), "{err}");
+        assert!(err.to_string().contains("at most 0"), "{err}");
+    }
+
+    #[test]
     fn model_without_version_is_unavailable() {
         let err = resolve_from_response(
             "o/m",

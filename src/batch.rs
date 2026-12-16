@@ -168,19 +168,63 @@ pub fn model_for(job: &PromptJob, cli: &Cli) -> String {
         .unwrap_or_else(|| provider.default_model().to_string())
 }
 
+const DEFAULT_WIDTH: u32 = 1024;
+const DEFAULT_HEIGHT: u32 = 768;
+
+/// Longest edge an edited photo gets when no size is given: a camera photo would otherwise pick
+/// the most expensive 4K tier.
+const MAX_IMAGE_EDGE: u32 = 2048;
+
+/// Size of an edited photo: an explicit width/height wins; a missing one follows the photo's
+/// aspect ratio, and with neither the photo's aspect ratio is kept with its longer edge capped at
+/// `MAX_IMAGE_EDGE`.
+pub fn size_from_image(
+    width: Option<u32>,
+    height: Option<u32>,
+    (iw, ih): (u32, u32),
+) -> (u32, u32) {
+    let scaled = |edge: u32, num: u32, den: u32| {
+        (u64::from(edge) * u64::from(num) / u64::from(den.max(1))).max(1) as u32
+    };
+    match (width, height) {
+        (Some(w), Some(h)) => (w, h),
+        (Some(w), None) => (w, scaled(w, ih, iw)),
+        (None, Some(h)) => (scaled(h, iw, ih), h),
+        (None, None) if iw.max(ih) <= MAX_IMAGE_EDGE => (iw, ih),
+        (None, None) if iw >= ih => (MAX_IMAGE_EDGE, scaled(MAX_IMAGE_EDGE, ih, iw)),
+        (None, None) => (scaled(MAX_IMAGE_EDGE, iw, ih), MAX_IMAGE_EDGE),
+    }
+}
+
+/// With `--image`, size the request after the first photo unless width/height were given.
+/// Reads only the image header.
+pub fn fit_to_image(req: &mut GenerationRequest, job: &PromptJob, cli: &Cli) -> Result<()> {
+    let Some(first) = req.references.first() else {
+        return Ok(());
+    };
+    let dims = image::ImageReader::open(first)
+        .with_context(|| format!("Failed to read {}", first.display()))?
+        .with_guessed_format()?
+        .into_dimensions()
+        .with_context(|| format!("{} is not a usable image", first.display()))?;
+    (req.width, req.height) =
+        size_from_image(job.width.or(cli.width), job.height.or(cli.height), dims);
+    Ok(())
+}
+
 /// The request one job sends: job value, then `defaults` (already merged), then CLI flag.
 pub fn request_for(job: &PromptJob, cli: &Cli) -> GenerationRequest {
     let webp_quality = job.webp.or(cli.webp);
     GenerationRequest {
         prompt: job.prompt.clone(),
         model: model_for(job, cli),
-        width: job.width.unwrap_or(cli.width),
-        height: job.height.unwrap_or(cli.height),
+        width: job.width.or(cli.width).unwrap_or(DEFAULT_WIDTH),
+        height: job.height.or(cli.height).unwrap_or(DEFAULT_HEIGHT),
         output_format: match webp_quality {
             Some(quality) => OutputFormat::Webp { quality },
             None => OutputFormat::Png,
         },
-        references: Vec::new(),
+        references: cli.image.clone(),
         seed: None,
         steps: None,
     }
@@ -413,6 +457,38 @@ mod tests {
         assert_eq!((r.width, r.height), (640, 768));
         assert_eq!(r.model, "black-forest-labs/flux-1.1-pro");
         assert_eq!(r.output_format, OutputFormat::Webp { quality: 80.0 });
+    }
+
+    #[test]
+    fn image_flag_fills_references_and_sets_the_size_unless_given() {
+        let dir = crate::models::testutil::TempDir::new();
+        let photo = dir.path().join("p.png");
+        image::RgbImage::new(40, 30).save(&photo).unwrap();
+        let p = photo.to_str().unwrap();
+        let size = |extra: &[&str]| {
+            let mut args = vec!["imgen", "winter", "--image", p];
+            args.extend_from_slice(extra);
+            let cli = Cli::parse_from(args);
+            let jobs = build_jobs(&cli).unwrap();
+            let mut r = request_for(&jobs[0], &cli);
+            assert_eq!(r.references, vec![photo.clone()]);
+            fit_to_image(&mut r, &jobs[0], &cli).unwrap();
+            (r.width, r.height)
+        };
+        assert_eq!(size(&[]), (40, 30));
+        assert_eq!(size(&["--width", "400", "--height", "100"]), (400, 100));
+        assert_eq!(size(&["--width", "400"]), (400, 300));
+        assert_eq!(size(&["--height", "60"]), (80, 60));
+    }
+
+    #[test]
+    fn a_large_photo_is_capped_at_the_2k_edge() {
+        assert_eq!(size_from_image(None, None, (6000, 4000)), (2048, 1365));
+        assert_eq!(size_from_image(None, None, (3000, 4500)), (1365, 2048));
+        assert_eq!(
+            size_from_image(Some(4096), None, (6000, 4000)),
+            (4096, 2730)
+        );
     }
 
     #[test]

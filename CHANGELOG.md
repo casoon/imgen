@@ -7,6 +7,10 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Added
 
+- **CLI:** `--image` passes your own photo to Gemini, which edits it as the prompt describes and
+  keeps the rest of the scene (summer to winter, then and now). The result keeps the photo's aspect
+  ratio unless `--width`/`--height` are set. Details:
+  [Edit your own photo with Gemini](https://casoon.github.io/imgen/docs/guides/edit-photos/).
 - **Install:** imgen is published on crates.io as `imgen-cli` (`cargo install imgen-cli`); the
   command stays `imgen`. Details:
   [Installation](https://casoon.github.io/imgen/docs/getting-started/installation/).

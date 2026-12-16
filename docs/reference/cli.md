@@ -56,15 +56,14 @@ Options:
       --model <MODEL>
           Model: "owner/name" on Replicate, model id on Gemini, endpoint id on Higgsfield [default: black-forest-labs/flux-1.1-pro, gemini-nano-banana-3, higgsfield-ai/soul/v2/standard]
 
+      --image <PATH>
+          Input photo(s) the model edits or uses as reference (repeatable; Gemini only). Without --width/--height the result keeps the first photo's aspect ratio, at most 2048 px
+
       --width <WIDTH>
-          Output width in pixels
-          
-          [default: 1024]
+          Output width in pixels [default: 1024]
 
       --height <HEIGHT>
-          Output height in pixels
-          
-          [default: 768]
+          Output height in pixels [default: 768]
 
       --out <OUT>
           Output file path (only used for single-prompt mode)
@@ -123,6 +122,7 @@ Crops:
 | `--prompt-file <FILE>` | – | Run the jobs from a JSON file. |
 | `--provider <PROVIDER>` | `replicate` | Cloud provider for prompt and batch jobs: `replicate`, `gemini` or `higgsfield`. A job's own `provider` in a prompt file wins. |
 | `--model <MODEL>` | the provider's default | Model: `owner/name` on Replicate (`black-forest-labs/flux-1.1-pro`), a model id on Gemini (`gemini-nano-banana-3`), an endpoint id on Higgsfield (`higgsfield-ai/soul/v2/standard`). In a batch it applies only to jobs of the `--provider` provider. See [Choosing a model](../../guides/models/). |
+| `--image <PATH>` | – | Input photo the model edits or uses as reference; repeatable (up to 14). Gemini only: other providers refuse it. The photo is uploaded to Google. Without `--width`/`--height` the result keeps the first photo's aspect ratio, with the longer edge at most 2048 px. See [Edit your own photo with Gemini](../../guides/edit-photos/). |
 | `--width <WIDTH>` | `1024` | Requested width in pixels. |
 | `--height <HEIGHT>` | `768` | Requested height in pixels. |
 | `--out <OUT>` | `output.png` | Output path in single-prompt mode. |
