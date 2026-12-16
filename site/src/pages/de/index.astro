@@ -150,8 +150,12 @@ const alternates = [
       'Das Foto wird an Google Gemini gesendet und verlässt den Rechner.',
       'Jede Ebene wird als ein Bild berechnet, etwa 0,05 US-Dollar bei 2K; der Aufruf dauert einige Minuten.',
       'Der Hintergrund hinter einem entfernten Objekt wird vom Modell erfunden; die Kanten sollten geprüft werden.',
+      '`imgen video` macht kurze MP4-Clips aus einem Prompt oder Startbild, vorher mit Kostenschätzung.',
     ]}
-    links={[{ label: 'Layers-Anleitung (englisch)', href: url('docs/guides/layers/') }]}
+    links={[
+      { label: 'Layers-Anleitung (englisch)', href: url('docs/guides/layers/') },
+      { label: 'Videos-Anleitung (englisch)', href: url('docs/guides/videos/') },
+    ]}
   >
     <CodeBlock code={commands.layers} lang="shell" title="Terminal" label="Shell" wrap />
   </Split>

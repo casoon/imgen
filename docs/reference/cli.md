@@ -153,6 +153,7 @@ the build engine (see [Build engine](../build/)). `PROJECT` is a directory conta
 | `imgen export --out DIR [PROJECT] [--size WxH] [--format png\|webp] [--quality N] [--scene SCENE]… [--approved-only] [--json]` | Exports the selected images as `<scene>.<ext>` with `storyboard.json`; optional deterministic resize and re-encoding as derived files. Originals stay. Exit `3` when scenes were skipped. See [Export](../build/#export). |
 | `imgen crop MASTER --crops LIST [--focus F] [--crop-dir DIR] [--crop-name N] [--crop-pattern P] [--crop-quality Q] [--crop-upscale] [--crop-presets FILE]` | Cuts presets (`16x9`, `og`, `pin`, …) and profiles (`web-seo`, `linkedin`, …) out of an existing image as `{name}-{preset}.webp`. `imgen crop --list` shows all presets and profiles. See [Crops](../../guides/crops/). |
 | `imgen layers IMAGE --out-dir DIR [--subjects LIST] [--size 1K\|2K\|4K] [--webp] [--force]` | Splits an image into an opaque background and transparent object layers (`layer-NN-<name>.png\|webp`, `layers.json`) with Nano Banana 3 on Gemini; needs `GEMINI_API_KEY`. The image is uploaded to Google and each layer is billed as one image. `--subjects` names 1 to 6 objects (comma-separated), `--webp` writes lossless WebP with alpha. Refuses to overwrite earlier layers without `--force`. See [Layers](../../guides/layers/). |
+| `imgen video [PROMPT] --out FILE [--provider gemini\|higgsfield] [--model ID] [--duration S] [--aspect R] [--resolution RES] [--image FILE]… [--last-image FILE] [--audio] [--estimate] [--yes] [--force]` | Makes an MP4 clip from a prompt and optional start/end images with Gemini (`gemini-omni-1.2-flash`, default) or Higgsfield (Seedance 2.5, Kling O3); needs `GEMINI_API_KEY` or `HF_API_KEY_ID` and `HF_API_KEY_SECRET`. Prints a cost estimate first; over 1 USD, or without a terminal, it only starts with `--yes`; `--estimate` stops after the estimate. The images are uploaded to the provider. `--batch FILE [--out-dir DIR]` makes the clips of a video-lab JSON file (`clips[]` + `gemeinsam`). Gemini clips always have sound, Higgsfield clips only with `--audio`. Refuses to overwrite a file without `--force`. See [Videos](../../guides/videos/). |
 | `imgen convert BATCH [--out FILE]` | Converts a JSON batch to a manifest, see [Prompt file format](../prompt-file/#convert-a-batch-to-a-project). |
 
 `plan`, `apply` and `generate` also take:
@@ -176,7 +177,7 @@ nothing to run do not.
 
 Because these are subcommands, a prompt that consists of exactly one of the words `models`,
 `init`, `validate`, `plan`, `apply`, `generate`, `status`, `review`, `select`, `approve`, `reject`,
-`export`, `layers` or `convert` is read as the subcommand.
+`export`, `layers`, `video` or `convert` is read as the subcommand.
 Any other prompt, including these words inside a longer prompt, works as before.
 
 ### Local backend

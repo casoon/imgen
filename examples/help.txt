@@ -19,6 +19,7 @@ Commands:
   convert   Convert a JSON batch (--prompt-file) into a project manifest
   crop      Cut preset formats (16x9, og, pin, linkedin, …) out of an existing image
   layers    Split an image into a background and transparent object layers (Gemini, Nano Banana 3)
+  video     Make a short MP4 clip from a prompt and optional start/end images (Gemini or Higgsfield)
   help      Print this message or the help of the given subcommand(s)
 
 Arguments:

@@ -153,7 +153,7 @@ fn check_overwrite(dir: &Path, force: bool) -> Result<()> {
 }
 
 /// The bytes to upload and their MIME type: JPEG, PNG and WebP as they are, anything else as PNG.
-fn prepare_input(bytes: Vec<u8>) -> Result<(Vec<u8>, &'static str, u32, u32)> {
+pub(crate) fn prepare_input(bytes: Vec<u8>) -> Result<(Vec<u8>, &'static str, u32, u32)> {
     let mime = match image::guess_format(&bytes) {
         Ok(image::ImageFormat::Jpeg) => Some("image/jpeg"),
         Ok(image::ImageFormat::Png) => Some("image/png"),

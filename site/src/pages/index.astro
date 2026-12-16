@@ -147,8 +147,12 @@ const alternates = [
       'The photo is sent to Google Gemini, so it leaves your machine.',
       'Each layer is billed as one image, about $0.05 at 2K; the call takes a few minutes.',
       'The background behind a removed object is invented by the model, so check the edges.',
+      '`imgen video` makes short MP4 clips from a prompt or a start image, with a cost estimate first.',
     ]}
-    links={[{ label: 'Layers guide', href: url('docs/guides/layers/') }]}
+    links={[
+      { label: 'Layers guide', href: url('docs/guides/layers/') },
+      { label: 'Videos guide', href: url('docs/guides/videos/') },
+    ]}
   >
     <CodeBlock code={commands.layers} lang="shell" title="terminal" label="Shell" wrap />
   </Split>
