@@ -29,9 +29,25 @@ import modelsSvg from '../../captures/start-models.svg?url';
 import modelsNarrowSvg from '../../captures/start-models-narrow.svg?url';
 import leuchtturm from '../assets/leuchtturm.webp';
 import leuchtturmWinter from '../assets/leuchtturm-winter.webp';
+import heroGenerated from '../assets/hero-generated.webp';
+import heroEdited from '../assets/hero-edited.webp';
+import heroLayer from '../assets/hero-layer.webp';
+import heroVideo from '../assets/hero-video.webp';
+import layerBackground from '../assets/layer-background.webp';
+import layerLighthouse from '../assets/layer-lighthouse.webp';
+import layerBackgroundSmall from '../assets/layer-background-small.webp';
+import layerLighthouseChecker from '../assets/layer-lighthouse-checker.webp';
+import videoPoster from '../assets/video-poster.webp';
 import Diagram from '../components/Diagram.astro';
 import { galleryImages, localGalleryImages } from '../showcase';
 import { captures, commands, stats } from '../start-page';
+
+const heroTiles = [
+  { image: heroGenerated, label: 'Generated', href: url('docs/guides/models/'), alt: 'Oil painting of a lighthouse on a rocky coast, generated from a text prompt' },
+  { image: heroEdited, label: 'Edited with --image', href: url('docs/guides/edit-photos/'), alt: 'The same lighthouse and coast edited to winter, with snow on the rocks' },
+  { image: heroLayer, label: 'Transparent layer', href: url('docs/guides/layers/'), alt: 'The lighthouse cut out as a transparent layer, shown on a checkerboard' },
+  { image: heroVideo, label: 'Frame of a video clip', href: url('docs/guides/videos/'), alt: 'A frame from a short video clip of a lighthouse in a storm' },
+];
 
 const strip = gallery.images.slice(0, 4).map((img) => ({
   ...img,
@@ -69,22 +85,23 @@ const alternates = [
       <figure class="hero-gallery">
         <ul>
           {
-            strip.map((img) => (
+            heroTiles.map((tile) => (
               <li>
-                <a href={img.href}>
+                <a href={tile.href}>
                   <img
-                    src={img.image?.src}
-                    width={img.image?.width}
-                    height={img.image?.height}
-                    alt={img.alt}
+                    src={tile.image.src}
+                    width={tile.image.width}
+                    height={tile.image.height}
+                    alt={tile.alt}
                     decoding="async"
                   />
+                  <span>{tile.label}</span>
                 </a>
               </li>
             ))
           }
         </ul>
-        <figcaption>Generated with imgen, prompts in the showcase.</figcaption>
+        <figcaption>All four made with imgen: one image, edited, split into layers, plus a frame from a video clip.</figcaption>
       </figure>
     </Fragment>
   </Hero>
@@ -182,6 +199,17 @@ const alternates = [
     ]}
   >
     <CodeBlock code={commands.layers} lang="shell" title="terminal" label="Shell" wrap />
+    <figure class="layer-demo">
+      <div class="layer-stage" role="img" aria-label="The two layers moved against each other (parallax)">
+        <img class="bg" src={layerBackground.src} width={layerBackground.width} height={layerBackground.height} alt="" loading="lazy" decoding="async" />
+        <img class="fg" src={layerLighthouse.src} width={layerLighthouse.width} height={layerLighthouse.height} alt="" loading="lazy" decoding="async" />
+      </div>
+      <ul>
+        <li><img src={layerBackgroundSmall.src} width={layerBackgroundSmall.width} height={layerBackgroundSmall.height} alt="Background: the lighthouse removed, the gap filled by the model" loading="lazy" decoding="async" /><span>Background</span></li>
+        <li><img src={layerLighthouseChecker.src} width={layerLighthouseChecker.width} height={layerLighthouseChecker.height} alt="Object layer: the lighthouse, transparent" loading="lazy" decoding="async" /><span>Lighthouse, transparent</span></li>
+      </ul>
+      <figcaption>Layers from <code>imgen layers leuchtturm.png --subjects "lighthouse" --size 1K</code>: an opaque background and one transparent layer, about $0.10 in total. The motion is plain CSS.</figcaption>
+    </figure>
   </Split>
 
   <Split
@@ -197,6 +225,10 @@ const alternates = [
     links={[{ label: 'Videos guide', href: url('docs/guides/videos/') }]}
   >
     <CodeBlock code={commands.video} lang="shell" title="terminal" label="Shell" wrap />
+    <figure class="video-demo">
+      <video src={url('media/lighthouse-storm.mp4')} poster={videoPoster.src} width="640" height="360" controls muted loop playsinline preload="none" aria-label="Video: a lighthouse on a rocky coast in a storm, waves crashing, the beam sweeping"></video>
+      <figcaption>A 3-second clip at 360p made with <code>imgen video</code> and Gemini Omni Flash, sound included (muted until you unmute it); about $0.07.</figcaption>
+    </figure>
   </Split>
 
   <Split
@@ -436,6 +468,9 @@ const alternates = [
   }
   .hero-gallery {
     margin: 0;
+    padding: 12px 12px 14px;
+    background: var(--surface);
+    border-radius: var(--r-card);
   }
   .hero-gallery ul {
     list-style: none;
@@ -453,9 +488,90 @@ const alternates = [
     object-fit: cover;
     border-radius: 10px;
   }
+  .hero-gallery li a {
+    position: relative;
+    display: block;
+  }
+  .hero-gallery li span {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: rgb(0 0 0 / 0.72);
+    color: #fff;
+    font-size: 13px;
+    line-height: 1.3;
+  }
   .hero-gallery figcaption {
+    margin: 12px 4px 0;
+    font-size: 14px;
+  }
+  .layer-demo {
+    margin: 16px 0 0;
+  }
+  .layer-stage {
+    position: relative;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: 10px;
+  }
+  .layer-stage img {
+    position: absolute;
+    inset: -6%;
+    width: 112%;
+    height: 112%;
+  }
+  .layer-stage .bg {
+    animation: parallax-bg 6s ease-in-out infinite alternate;
+  }
+  .layer-stage .fg {
+    animation: parallax-fg 6s ease-in-out infinite alternate;
+  }
+  @keyframes parallax-bg {
+    from { transform: translateX(-1.5%); }
+    to { transform: translateX(1.5%); }
+  }
+  @keyframes parallax-fg {
+    from { transform: translateX(-5%); }
+    to { transform: translateX(5%); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .layer-stage img {
+      animation: none;
+    }
+  }
+  .layer-demo ul {
+    list-style: none;
+    margin: 10px 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .layer-demo ul img,
+  .video-demo video {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 10px;
+  }
+  .layer-demo ul span {
+    display: block;
+    margin-top: 4px;
+    font-size: 13px;
+  }
+  .layer-demo figcaption,
+  .video-demo figcaption {
     margin-top: 10px;
     font-size: 14px;
+  }
+  .layer-demo figcaption code,
+  .video-demo figcaption code {
+    white-space: nowrap;
+  }
+  .video-demo {
+    margin: 16px 0 0;
   }
   .before-after {
     margin: 16px 0 0;
