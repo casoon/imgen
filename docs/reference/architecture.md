@@ -12,7 +12,7 @@ change.
 
 | Area | State |
 | --- | --- |
-| Binary | `imgen`, Rust edition 2021, version 0.6.0 |
+| Binary | `imgen`, Rust edition 2021, version 0.7.0 |
 | License | MIT, see `LICENSE` |
 | Provider | Replicate, Gemini or Higgsfield for prompts and batches (`--provider`, default Replicate), credentials from `REPLICATE_API_TOKEN`, `GEMINI_API_KEY`, `HF_API_KEY_ID` and `HF_API_KEY_SECRET`; projects use Replicate or the local backend |
 | CLI | one positional prompt plus `--prompt-file`, `--provider`, `--model`, `--width`, `--height`, `--out`, `--webp`; see the [CLI reference](../cli/) |
