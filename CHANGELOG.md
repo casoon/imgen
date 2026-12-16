@@ -5,12 +5,10 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-16
+
 ### Added
 
-- **Video:** `imgen video` makes short MP4 clips from a prompt and optional start and end
-  images with Gemini (Omni Flash) or Higgsfield (Seedance 2.5, Kling O3), shows a cost estimate
-  first and can run a video-lab clip list (`--batch`). Details:
-  [Videos](https://casoon.github.io/imgen/docs/guides/videos/).
 - **Layers:** `imgen layers` splits a photo into an opaque background and transparent object
   layers with Nano Banana 3 (Gemini), e.g. for parallax. Details:
   [Layers](https://casoon.github.io/imgen/docs/guides/layers/).
@@ -22,6 +20,10 @@ All notable changes to this project are documented in this file. The format foll
   not set (service name = variable name, e.g. `GEMINI_API_KEY`). Details:
   [macOS keychain](https://casoon.github.io/imgen/docs/getting-started/api-token/#macos-keychain).
 
+- **Video:** `imgen video` makes short MP4 clips from a prompt and optional start and end
+  images with Gemini (Omni Flash) or Higgsfield (Seedance 2.5, Kling O3), shows a cost estimate
+  first and can run a video-lab clip list (`--batch`). Details:
+  [Videos](https://casoon.github.io/imgen/docs/guides/videos/).
 ### Changed
 
 - **CLI:** `--model` has no fixed default any more; without it each provider uses its own
