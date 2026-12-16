@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{bail, Context, Result};
 use serde::Deserialize;
 
-use crate::backend::{GenerationRequest, OutputFormat};
+use crate::backend::{GenerationRequest, OutputFormat, Provider};
 use crate::cli::Cli;
 
 /// Fields a job or the defaults carry that this tool does not know. They are never sent to the
@@ -19,6 +19,8 @@ pub struct PromptJob {
     pub width: Option<u32>,
     #[serde(default)]
     pub height: Option<u32>,
+    #[serde(default)]
+    pub provider: Option<Provider>,
     #[serde(default)]
     pub model: Option<String>,
     #[serde(default)]
@@ -54,6 +56,8 @@ struct JobDefaults {
     #[serde(default)]
     height: Option<u32>,
     #[serde(default)]
+    provider: Option<Provider>,
+    #[serde(default)]
     model: Option<String>,
     #[serde(default)]
     webp: Option<f32>,
@@ -87,6 +91,7 @@ pub fn load_prompt_file(path: &Path) -> Result<Vec<PromptJob>> {
     for job in &mut jobs {
         job.width = job.width.or(defaults.width);
         job.height = job.height.or(defaults.height);
+        job.provider = job.provider.or(defaults.provider);
         job.model = job.model.take().or_else(|| defaults.model.clone());
         job.webp = job.webp.or(defaults.webp);
         job.crops = job.crops.take().or_else(|| defaults.crops.clone());
@@ -113,6 +118,7 @@ pub fn build_jobs(cli: &Cli) -> Result<Vec<PromptJob>> {
             out: cli.out.clone(),
             width: None,
             height: None,
+            provider: None,
             model: None,
             webp: None,
             crops: None,
@@ -147,12 +153,27 @@ pub fn check_unknown_fields(jobs: &[PromptJob]) -> Result<()> {
     )
 }
 
+/// The provider of a job: job value, then `defaults` (already merged), then `--provider`.
+pub fn provider_for(job: &PromptJob, cli: &Cli) -> Provider {
+    job.provider.unwrap_or(cli.provider)
+}
+
+/// The model of a job: job value, then `defaults`, then `--model` (only for jobs of the
+/// `--provider` provider, since a model id belongs to one provider), then the provider default.
+pub fn model_for(job: &PromptJob, cli: &Cli) -> String {
+    let provider = provider_for(job, cli);
+    job.model
+        .clone()
+        .or_else(|| cli.model.clone().filter(|_| provider == cli.provider))
+        .unwrap_or_else(|| provider.default_model().to_string())
+}
+
 /// The request one job sends: job value, then `defaults` (already merged), then CLI flag.
 pub fn request_for(job: &PromptJob, cli: &Cli) -> GenerationRequest {
     let webp_quality = job.webp.or(cli.webp);
     GenerationRequest {
         prompt: job.prompt.clone(),
-        model: job.model.clone().unwrap_or_else(|| cli.model.clone()),
+        model: model_for(job, cli),
         width: job.width.unwrap_or(cli.width),
         height: job.height.unwrap_or(cli.height),
         output_format: match webp_quality {
@@ -442,5 +463,51 @@ mod tests {
         let err = build_jobs(&cli).unwrap_err().to_string();
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(err, "Prompt file contains no jobs");
+    }
+
+    /// The provider comes from the job, then `defaults`, then `--provider`; `--model` only
+    /// applies to jobs of the `--provider` provider, others get their provider's default.
+    #[test]
+    fn provider_and_model_precedence() {
+        let dir = std::env::temp_dir().join(format!("imgen-provider-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("b.json");
+        std::fs::write(
+            &file,
+            r#"{"defaults":{"provider":"gemini"},"jobs":[
+                {"prompt":"a","out":"a.png"},
+                {"prompt":"b","out":"b.png","provider":"replicate"},
+                {"prompt":"c","out":"c.png","provider":"higgsfield","model":"z-image/turbo"}]}"#,
+        )
+        .unwrap();
+        let path = file.to_str().unwrap();
+
+        let cli = Cli::parse_from(["imgen", "--prompt-file", path, "--model", "o/m"]);
+        let jobs = build_jobs(&cli).unwrap();
+        let got: Vec<_> = jobs
+            .iter()
+            .map(|j| (provider_for(j, &cli), model_for(j, &cli)))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                (Provider::Gemini, "gemini-nano-banana-3".to_string()),
+                (Provider::Replicate, "o/m".to_string()),
+                (Provider::Higgsfield, "z-image/turbo".to_string()),
+            ]
+        );
+
+        let cli = Cli::parse_from(["imgen", "x", "--provider", "gemini", "--model", "g"]);
+        let job = &build_jobs(&cli).unwrap()[0];
+        assert_eq!(
+            (provider_for(job, &cli), model_for(job, &cli)),
+            (Provider::Gemini, "g".into())
+        );
+        let cli = Cli::parse_from(["imgen", "x"]);
+        let job = &build_jobs(&cli).unwrap()[0];
+        assert_eq!(model_for(job, &cli), "black-forest-labs/flux-1.1-pro");
+
+        assert!(Cli::try_parse_from(["imgen", "x", "--provider", "openai"]).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

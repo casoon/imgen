@@ -2,7 +2,7 @@
 name = "imgen"
 version = "0.5.0"
 edition = "2021"
-description = "CLI tool to generate images via the Replicate API"
+description = "CLI tool to generate images via Replicate, Gemini or Higgsfield"
 license = "MIT"
 repository = "https://github.com/casoon/imgen"
 keywords = ["image-generation", "replicate", "flux", "cli", "ai"]
@@ -41,6 +41,7 @@ hyper = { version = "1", default-features = false, features = ["server", "http1"
 hyper-util = { version = "0.1", default-features = false, features = ["tokio"], optional = true }
 http-body-util = { version = "0.1", optional = true }
 serde-saphyr = { version = "3", default-features = false, features = ["deserialize"] }
+base64 = "0.22"
 
 [profile.dist]
 inherits = "release"

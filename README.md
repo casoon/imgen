@@ -1,16 +1,18 @@
 # imgen
 
-CLI tool to generate images via the [Replicate API](https://replicate.com/). Works with any image generation model on Replicate.
+CLI tool to generate images via the [Replicate API](https://replicate.com/), Google's Gemini API or Higgsfield. Works with any image generation model on Replicate; Gemini and Higgsfield offer a fixed list of models.
 
-**Status:** in active development. Single prompts, JSON batches and projects run against the
-Replicate API; the local backend is experimental: MFLUX on Apple Silicon has run with FLUX.2 klein 4B,
+**Status:** in active development. Single prompts and JSON batches run against Replicate, Gemini or
+Higgsfield; projects run against the Replicate API; the local backend is experimental: MFLUX on Apple Silicon has run with FLUX.2 klein 4B,
 the diffusers engine for NVIDIA has not yet run on real hardware.
 
 **Website and documentation:** [casoon.github.io/imgen](https://casoon.github.io/imgen/)
 
-Default model: [black-forest-labs/flux-1.1-pro](https://replicate.com/black-forest-labs/flux-1.1-pro)
+Default provider: Replicate, default model: [black-forest-labs/flux-1.1-pro](https://replicate.com/black-forest-labs/flux-1.1-pro)
 
 ## Supported models
+
+### Replicate (`--provider replicate`, default)
 
 Any Replicate model that takes a `prompt` and outputs an image URL works. The model version and input schema are resolved automatically via the API.
 
@@ -29,6 +31,40 @@ Aspect ratios are handled transparently. imgen reads each model's OpenAPI schema
 - **`custom` supported** (e.g. FLUX Pro): exact pixel dimensions are sent as-is.
 - **Fixed ratios only** (e.g. `16:9`, `3:4`, `1:1`): the closest matching ratio is selected automatically from the model's allowed values.
 - **No `aspect_ratio` parameter**: `width` and `height` are passed directly.
+
+### Gemini (`--provider gemini`)
+
+Models are a fixed list, default `gemini-nano-banana-3`:
+
+| Model | Size tiers |
+|-------|------------|
+| `gemini-nano-banana-3` (default) | 1K, 2K, 4K, 8K |
+| `gemini-nano-banana-2.1` | 1K, 2K, 4K |
+| `gemini-3.1-flash-image` | 1K, 2K, 4K |
+| `gemini-3-pro-image` | 1K, 2K, 4K |
+| `gemini-3.1-flash-lite-image` | 1K, 2K |
+| `gemini-2.5-flash-image` | fixed size |
+
+`--width` and `--height` select the closest allowed aspect ratio, and the longer side selects the
+smallest size tier that covers it (capped at the model's largest). The image has the pixel size
+Gemini delivers for that ratio and tier, not exactly `--width` x `--height`. Gemini always returns
+PNG; WebP is converted locally. The call is synchronous with a 300-second HTTP timeout. Reference
+images are not supported.
+
+### Higgsfield (`--provider higgsfield`)
+
+Models are a fixed list of endpoint ids, default `higgsfield-ai/soul/v2/standard`:
+
+| Model | Resolution (longer side up to 1024 / above) |
+|-------|---------------------------------------------|
+| `higgsfield-ai/soul/v2/standard` (default) | 720p / 1080p |
+| `recraft/v4.1/pro/text-to-image` | 2k / 2k |
+| `xai/grok-imagine-image-2.0` | 1k / 2k |
+| `z-image/turbo` | 1k / 2k |
+
+As with Gemini, the closest allowed aspect ratio and the resolution tier are chosen from
+`--width` and `--height`, so the pixel size is what Higgsfield delivers for them. Results that are
+not PNG are converted to PNG, and WebP is converted locally. Reference images are not supported.
 
 ## Installation
 
@@ -76,11 +112,25 @@ imgen is not on crates.io — the crate named `imgen` there is a different proje
 
 ## Setup
 
-Set your Replicate API token:
+Set the credentials of the provider you use. Each provider reads its own environment variables;
+only the ones of the providers a run actually uses are needed.
 
 ```bash
+# Replicate (default)
 export REPLICATE_API_TOKEN="r8_your_token_here"
+
+# Gemini (--provider gemini): AI Studio key
+export GEMINI_API_KEY="your_ai_studio_key"
+
+# Higgsfield (--provider higgsfield): key id and secret from console.higgsfield.ai
+export HF_API_KEY_ID="your_key_id"
+export HF_API_KEY_SECRET="your_key_secret"
 ```
+
+- **Gemini:** image output has no free tier; it needs the paid Gemini API tier. Google AI Pro and
+  Ultra subscribers get monthly Google Cloud credits that can pay for it after a one-time $5
+  prepayment, see [Google AI plans](https://ai.google.dev/gemini-api/docs/google-ai-plans).
+- **Higgsfield:** the API has its own prepaid USD balance, separate from the website plans.
 
 ## Usage
 
@@ -101,6 +151,16 @@ imgen "A cat in space" --width 1920 --height 1080 --out cat.png
 ```bash
 imgen "A cat in space" --model stability-ai/sdxl --out cat.png
 ```
+
+### Different provider
+
+```bash
+imgen "A cat in space" --provider gemini --out cat.png
+imgen "A cat in space" --provider higgsfield --model z-image/turbo --out cat.png
+```
+
+`--provider replicate|gemini|higgsfield` (default `replicate`) applies to single prompts and
+batches. Without `--model`, each provider uses its own default model.
 
 ### Batch mode
 
@@ -146,6 +206,22 @@ The prompt file supports two formats:
 ```
 
 Values in individual jobs override the defaults. Defaults override CLI flags.
+
+**Several providers in one batch:** `provider` is set per job or in `defaults`. A model id belongs
+to one provider, so `--model` applies only to jobs of the `--provider` provider; every other job
+takes its own `model` or its provider's default. Each provider used needs its credentials.
+
+```json
+{
+  "defaults": { "provider": "gemini", "webp": 80 },
+  "jobs": [
+    { "prompt": "A mountain landscape", "out": "images/mountain.png" },
+    { "prompt": "A harbour at dawn", "out": "images/harbour.png", "model": "gemini-3-pro-image" },
+    { "prompt": "A coffee shop interior", "out": "images/coffee.png", "provider": "replicate" },
+    { "prompt": "A neon street", "out": "images/neon.png", "provider": "higgsfield", "model": "z-image/turbo" }
+  ]
+}
+```
 
 Run:
 
@@ -217,7 +293,8 @@ Arguments:
 
 Options:
       --prompt-file <FILE>  JSON file with jobs
-      --model <MODEL>       Replicate model (owner/name) [default: black-forest-labs/flux-1.1-pro]
+      --provider <PROVIDER> Cloud provider: replicate, gemini, higgsfield [default: replicate]
+      --model <MODEL>       Model for the provider [default: the provider's default model]
       --width <WIDTH>       Output width in pixels [default: 1024]
       --height <HEIGHT>     Output height in pixels [default: 768]
       --out <OUT>           Output file path [default: output.png]
@@ -253,7 +330,7 @@ imgen export my-project --out dist --size 1920x1080 # selected images + storyboa
 
 `--json` prints one JSON document on stdout (progress goes to stderr), `--dry-run` shows the plan
 and stops. Exit codes: `0` done, `1` error or failed job, `2` usage, `3` finished with work left
-(blocked, pending or unresolved scenes). A cloud backend only runs with `--backend replicate` or
+(blocked, pending or unresolved scenes). Projects run with Replicate or the local backend only. A cloud backend only runs with `--backend replicate` or
 `backend.allow_cloud: true` in the manifest; `--backend local` uses the persistent worker and
 never sends anything out (`--allow-downscale` is the explicit consent to shrink a job that does
 not fit the memory budget). A scene with `model: auto` gets its model by capability (a scene
@@ -289,7 +366,7 @@ imgen handles Replicate API rate limits automatically:
 
 - On HTTP `429 Too Many Requests`, the `Retry-After` header is respected (fallback: 10 seconds).
 - Up to 5 retries per request before giving up.
-- Each image generation times out after 120 seconds of polling (poll interval: 2 seconds).
+- Each image generation on Replicate times out after 120 seconds of polling (poll interval: 2 seconds). Higgsfield polls for up to 300 seconds; Gemini answers in one request with a 300-second HTTP timeout.
 
 ## JSON schema
 
@@ -297,7 +374,8 @@ imgen handles Replicate API rate limits automatically:
 
 | Field    | Type   | Description                                       |
 |----------|--------|---------------------------------------------------|
-| `model`  | string | Replicate model for all jobs                      |
+| `provider` | string | `replicate`, `gemini` or `higgsfield` for all jobs |
+| `model`  | string | Model for all jobs                                |
 | `width`  | u32    | Default width for all jobs                        |
 | `height` | u32    | Default height for all jobs                       |
 | `webp`   | f32    | Convert all jobs to WebP with this quality (0-100)|
@@ -310,12 +388,15 @@ imgen handles Replicate API rate limits automatically:
 | `out`    | string | yes      | Output file path                                  |
 | `width`  | u32    | no       | Image width (overrides default)                   |
 | `height` | u32    | no       | Image height (overrides default)                  |
-| `model`  | string | no       | Replicate model (overrides default)               |
+| `provider` | string | no     | `replicate`, `gemini` or `higgsfield` (overrides default) |
+| `model`  | string | no       | Model (overrides default)                         |
 | `webp`   | f32    | no       | Convert to WebP with this quality (overrides default) |
 
 ### Priority
 
-Per-job value > `defaults` section > CLI flags (`--model`, `--width`, `--height`, `--webp`)
+Per-job value > `defaults` section > CLI flags (`--provider`, `--model`, `--width`, `--height`, `--webp`)
+
+`--model` applies only to jobs whose provider equals `--provider`; other jobs fall back to their provider's default model.
 
 ## License
 

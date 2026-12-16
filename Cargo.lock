@@ -912,6 +912,7 @@ name = "imgen"
 version = "0.5.0"
 dependencies = [
  "anyhow",
+ "base64",
  "clap",
  "http-body-util",
  "hyper",

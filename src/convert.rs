@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
 
+use crate::backend::Provider;
 use crate::batch::{load_prompt_file, PromptJob};
 use crate::project::manifest::{self, valid_manifest_id};
 use crate::project::DEFAULT_MODEL;
@@ -79,6 +80,13 @@ fn target(i: usize, job: &PromptJob) -> Result<Target> {
              using --prompt-file",
             keys.join(", ")
         )));
+    }
+    if job.provider.is_some_and(|p| p != Provider::Replicate) {
+        return Err(at(
+            "projects build with Replicate or the local backend only; keep using --prompt-file \
+             for Gemini and Higgsfield jobs"
+                .into(),
+        ));
     }
     if job.crops.is_some() || job.focus.is_some() {
         return Err(at(
@@ -311,6 +319,7 @@ mod tests {
                 out: "img/a.png".into(),
                 width: None,
                 height: None,
+                provider: None,
                 model: None,
                 webp: None,
                 crops: None,
@@ -322,6 +331,7 @@ mod tests {
                 out: "img/b.png".into(),
                 width: Some(512),
                 height: None,
+                provider: None,
                 model: Some("black-forest-labs/flux-schnell".into()),
                 webp: None,
                 crops: None,

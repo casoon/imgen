@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- **Providers:** `--provider gemini` generates with Google's Gemini image models (Nano Banana 3 by
+  default, key in `GEMINI_API_KEY`), `--provider higgsfield` with Higgsfield's API
+  (`HF_API_KEY_ID`, `HF_API_KEY_SECRET`). Prompt files take `provider` per job or in `defaults`,
+  so one batch can mix providers. Details: [Models](https://casoon.github.io/imgen/docs/guides/models/).
+
+### Changed
+
+- **CLI:** `--model` has no fixed default any more; without it each provider uses its own
+  default model (Replicate keeps `black-forest-labs/flux-1.1-pro`).
+- **Security:** Google API keys (`AIza…`) are redacted from error output like the other tokens.
+
 ## [0.5.0] - 2026-12-15
 
 ### Added
