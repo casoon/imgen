@@ -1,8 +1,11 @@
 # imgen
 
-imgen is a command-line tool that turns a text prompt into an image file. It sends the prompt to
-a cloud provider (Replicate, Google Gemini or Higgsfield, chosen with `--provider`) or runs a model
-on your own machine, and saves the result as PNG or WebP.
+imgen is a command-line tool for images and short videos. It generates images from a text prompt,
+edits your own photo with a prompt, splits a photo into a background and transparent object layers,
+and makes short MP4 clips from a prompt or a start image. It also crops one master image into many
+formats and builds image series from a YAML manifest. Generation runs at a cloud provider (Replicate,
+Google Gemini or Higgsfield, chosen with `--provider`) or, for projects, on your own machine; images
+are saved as PNG or WebP.
 
 **Website and documentation:** [casoon.github.io/imgen](https://casoon.github.io/imgen/)
 
@@ -13,14 +16,14 @@ has not yet run on real hardware.
 
 ## What it does
 
-- **Single images and batches:** `imgen "A sunset over the ocean" --out sunset.png`, or a JSON
+- **Generate images:** `imgen "A sunset over the ocean" --out sunset.png`, or a JSON
   prompt file with shared defaults. Default provider: Replicate, default model
   [black-forest-labs/flux-1.1-pro](https://replicate.com/black-forest-labs/flux-1.1-pro).
-- **Three cloud providers:** `--provider replicate|gemini|higgsfield`. Each needs an account and
-  its own key in the environment (see [Setup](#setup)); on macOS imgen also reads the key from the
-  keychain when the variable is unset.
-- **Photo editing:** `--image foto.jpg` lets Gemini change your own photo (summer to winter, then
-  and now) and keep the scene; the photo is uploaded to Google.
+  Providers: `--provider replicate|gemini|higgsfield`. Each needs an account and its own key in
+  the environment (see [Setup](#setup)); on macOS imgen also reads the key from the keychain when
+  the variable is unset.
+- **Edit your own photo:** `--image foto.jpg` lets Gemini change your own photo (summer to winter,
+  then and now) and keep the scene; the photo is uploaded to Google.
 - **Layers:** `imgen layers` splits a photo into a background and transparent object layers for
   parallax effects, with Nano Banana 3 on Gemini.
 - **Videos:** `imgen video` makes short MP4 clips from a prompt or a start image with Gemini or
