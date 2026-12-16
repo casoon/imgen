@@ -17,7 +17,7 @@ model page before large batches.
 
 ## Set it
 
-imgen reads the token only from the environment. There is no flag and no config file.
+imgen reads the token from the environment (on macOS also from the keychain, see below). There is no flag and no config file.
 
 ```sh
 export REPLICATE_API_TOKEN="r8_your_token_here"
@@ -25,6 +25,20 @@ export REPLICATE_API_TOKEN="r8_your_token_here"
 
 Add the line to your shell profile to keep it across sessions, or use a per-project tool such as
 direnv. imgen does not load `.env` files itself.
+
+## macOS keychain
+
+On macOS imgen also looks in the keychain when the environment variable is missing. The service
+name is the variable name:
+
+```sh
+security add-generic-password -a "$USER" -s GEMINI_API_KEY -w
+```
+
+`-w` as the last option makes `security` prompt for the value instead of taking it on the command
+line. The same works for `REPLICATE_API_TOKEN`, `HF_API_KEY_ID` and `HF_API_KEY_SECRET`. The
+environment variable wins when it is set; the keychain lookup exists on macOS only.
+`IMGEN_API_TOKEN` for `imgen serve` is read from the environment only.
 
 ## Gemini
 
@@ -56,11 +70,10 @@ The check runs before anything else, so no request is sent. Without a provider f
 
 ```text
 $ imgen "A sunset over the ocean"
-Error: Environment variable REPLICATE_API_TOKEN is not set
-
-Caused by:
-    environment variable not found
+Error: REPLICATE_API_TOKEN is not set (environment or macOS keychain)
 ```
+
+On other systems the message reads `Environment variable REPLICATE_API_TOKEN is not set`.
 
 The exit code is 1. The other providers name their own variable the same way
 (`GEMINI_API_KEY`, `HF_API_KEY_ID`, `HF_API_KEY_SECRET`).

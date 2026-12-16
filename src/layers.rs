@@ -12,7 +12,7 @@ use reqwest::Client;
 
 use crate::backend::gemini::{decompose_aspect_ratio, GeminiBackend, DEFAULT_MODEL};
 use crate::backend::Locality;
-use crate::security::{ensure_egress, redact, CloudConsent, EnvSecrets, SecretStore};
+use crate::security::{ensure_egress, missing_secret, redact, secrets, CloudConsent, SecretStore};
 
 const MAX_SUBJECTS: usize = 6;
 const MANIFEST: &str = "layers.json";
@@ -258,9 +258,9 @@ pub async fn run(args: &LayersArgs) -> Result<()> {
     let (input, mime, width, height) = prepare_input(bytes)?;
 
     ensure_egress("gemini", Locality::Cloud, CloudConsent::ExplicitProvider)?;
-    let key = EnvSecrets
+    let key = secrets()
         .get("GEMINI_API_KEY")
-        .context("Environment variable GEMINI_API_KEY is not set")?
+        .with_context(|| missing_secret("GEMINI_API_KEY"))?
         .expose()
         .to_string();
     let client = Client::builder()

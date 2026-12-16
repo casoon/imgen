@@ -10,7 +10,7 @@ use crate::backend::{ImageBackend, PollOptions};
 use crate::local::backend::LocalBackend;
 use crate::local::cli::LOCAL_POLL;
 use crate::project::build_cmd::{self, CommonArgs, Mode, Runtime};
-use crate::security::{EnvSecrets, SecretStore};
+use crate::security::{missing_secret, secrets, SecretStore};
 
 const POLL: PollOptions = PollOptions {
     interval: Duration::from_secs(2),
@@ -23,9 +23,9 @@ pub(crate) fn replicate_runtime() -> Runtime<ReplicateBackend> {
         open: Box::new(|mode| {
             let token = match mode {
                 Mode::Plan => String::new(),
-                Mode::Submit => EnvSecrets
+                Mode::Submit => secrets()
                     .get("REPLICATE_API_TOKEN")
-                    .context("Environment variable REPLICATE_API_TOKEN is not set")?
+                    .with_context(|| missing_secret("REPLICATE_API_TOKEN"))?
                     .expose()
                     .to_string(),
             };

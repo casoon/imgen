@@ -84,8 +84,7 @@ impl fmt::Display for Secret {
     }
 }
 
-/// Where secrets come from. The environment is the default; an OS keychain can be added as
-/// another implementation (kept out of the default build, no extra dependency yet).
+/// Where secrets come from: the environment first, then the macOS keychain (see [`secrets`]).
 pub trait SecretStore {
     fn get(&self, name: &str) -> Option<Secret>;
 }
@@ -101,13 +100,59 @@ impl SecretStore for EnvSecrets {
     }
 }
 
+/// Reads a generic password from the macOS keychain; the service name is the variable name.
+#[cfg(target_os = "macos")]
+pub struct KeychainSecrets;
+
+#[cfg(target_os = "macos")]
+impl SecretStore for KeychainSecrets {
+    fn get(&self, name: &str) -> Option<Secret> {
+        use std::process::{Command, Stdio};
+
+        let out = Command::new("/usr/bin/security")
+            .args(["find-generic-password", "-s", name, "-w"])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+            .ok()?;
+        if !out.status.success() {
+            return None;
+        }
+        parse_keychain_output(&String::from_utf8(out.stdout).ok()?).map(Secret::new)
+    }
+}
+
+/// The value printed by `security ... -w`: without the trailing newline, `None` when empty.
+#[cfg(any(target_os = "macos", test))]
+fn parse_keychain_output(raw: &str) -> Option<String> {
+    let v = raw.trim_end_matches(['\n', '\r']);
+    (!v.is_empty()).then(|| v.to_string())
+}
+
 /// Asks each store in order and returns the first hit.
-#[allow(dead_code)] // no second store (keychain) yet
 pub struct ChainedSecrets(pub Vec<Box<dyn SecretStore>>);
 
 impl SecretStore for ChainedSecrets {
     fn get(&self, name: &str) -> Option<Secret> {
         self.0.iter().find_map(|s| s.get(name))
+    }
+}
+
+/// The default secret lookup: environment first, then the macOS keychain (macOS only).
+pub fn secrets() -> ChainedSecrets {
+    #[allow(unused_mut)]
+    let mut stores: Vec<Box<dyn SecretStore>> = vec![Box::new(EnvSecrets)];
+    #[cfg(target_os = "macos")]
+    stores.push(Box::new(KeychainSecrets));
+    ChainedSecrets(stores)
+}
+
+/// Error text for a credential that no store has.
+pub fn missing_secret(name: &str) -> String {
+    if cfg!(target_os = "macos") {
+        format!("{name} is not set (environment or macOS keychain)")
+    } else {
+        format!("Environment variable {name} is not set")
     }
 }
 
@@ -272,6 +317,34 @@ mod tests {
         assert!(ChainedSecrets(vec![Box::new(Fixed(None))])
             .get("X")
             .is_none());
+    }
+
+    #[test]
+    fn chained_store_prefers_earlier_store() {
+        struct Fixed(Option<&'static str>);
+        impl SecretStore for Fixed {
+            fn get(&self, _: &str) -> Option<Secret> {
+                self.0.map(Secret::new)
+            }
+        }
+        let chain = ChainedSecrets(vec![Box::new(Fixed(Some("a"))), Box::new(Fixed(Some("b")))]);
+        assert_eq!(chain.get("X").unwrap().expose(), "a");
+    }
+
+    #[test]
+    fn keychain_output_loses_only_the_trailing_newline() {
+        assert_eq!(parse_keychain_output("key\n").as_deref(), Some("key"));
+        assert_eq!(parse_keychain_output("key\r\n").as_deref(), Some("key"));
+        assert_eq!(parse_keychain_output(" k y \n").as_deref(), Some(" k y "));
+        assert_eq!(parse_keychain_output("\n"), None);
+        assert_eq!(parse_keychain_output(""), None);
+    }
+
+    #[test]
+    fn missing_secret_names_the_variable() {
+        let msg = missing_secret("GEMINI_API_KEY");
+        assert!(msg.contains("GEMINI_API_KEY is not set"), "{msg}");
+        assert_eq!(msg.contains("keychain"), cfg!(target_os = "macos"));
     }
 
     #[test]

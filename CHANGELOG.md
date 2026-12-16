@@ -7,6 +7,9 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Added
 
+- **Security:** On macOS, API keys are read from the keychain when the environment variable is
+  not set (service name = variable name, e.g. `GEMINI_API_KEY`). Details:
+  [macOS keychain](https://casoon.github.io/imgen/docs/getting-started/api-token/#macos-keychain).
 - **Providers:** `--provider gemini` generates with Google's Gemini image models (Nano Banana 3 by
   default, key in `GEMINI_API_KEY`), `--provider higgsfield` with Higgsfield's API
   (`HF_API_KEY_ID`, `HF_API_KEY_SECRET`). Prompt files take `provider` per job or in `defaults`,
