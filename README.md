@@ -19,6 +19,8 @@ has not yet run on real hardware.
 - **Three cloud providers:** `--provider replicate|gemini|higgsfield`. Each needs an account and
   its own key in the environment (see [Setup](#setup)); on macOS imgen also reads the key from the
   keychain when the variable is unset.
+- **Photo editing:** `--image foto.jpg` lets Gemini change your own photo (summer to winter, then
+  and now) and keep the scene; the photo is uploaded to Google.
 - **Layers:** `imgen layers` splits a photo into a background and transparent object layers for
   parallax effects, with Nano Banana 3 on Gemini.
 - **Videos:** `imgen video` makes short MP4 clips from a prompt or a start image with Gemini or

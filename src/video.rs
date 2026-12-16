@@ -15,6 +15,7 @@ use reqwest::Client;
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::backend::gemini::prepare_input;
 use crate::backend::gemini::{
     self, video_price_per_second, GeminiBackend, VideoImage, VideoRequest,
 };
@@ -22,7 +23,6 @@ use crate::backend::higgsfield::{
     video_body, video_model, HiggsfieldBackend, VideoParams, DEFAULT_VIDEO_MODEL,
 };
 use crate::backend::{Locality, PollOptions};
-use crate::layers::prepare_input;
 use crate::security::{ensure_egress, missing_secret, redact, secrets, CloudConsent, SecretStore};
 
 /// Above this estimated total (USD) the run needs `--yes`.

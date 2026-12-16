@@ -10,6 +10,7 @@ use std::fmt;
 use std::sync::Mutex;
 use std::time::Duration;
 
+use anyhow::Context as _;
 use base64::Engine;
 use reqwest::Client;
 use serde::Deserialize;
@@ -22,6 +23,9 @@ pub const DEFAULT_MODEL: &str = "gemini-nano-banana-3";
 
 const API_URL: &str = "https://generativelanguage.googleapis.com/v1beta/interactions";
 const API_REVISION: &str = "2026-05-20";
+/// Input images per request ("up to 14 reference images", docs of the Nano Banana models:
+/// https://aistudio.google.com/docs/image-generation).
+const MAX_INPUT_IMAGES: usize = 14;
 const INLINE_PREFIX: &str = "gemini-inline:";
 
 // ---------------------------------------------------------------------------
@@ -115,7 +119,58 @@ impl ModelInfo {
 // Request and response (pure)
 // ---------------------------------------------------------------------------
 
-fn request_body(req: &GenerationRequest, info: &ModelInfo) -> serde_json::Value {
+/// An input photo ready to upload: JPEG, PNG or WebP bytes and their MIME type.
+#[derive(Debug)]
+pub(crate) struct InputImage {
+    pub mime: &'static str,
+    pub data: Vec<u8>,
+}
+
+/// The bytes to upload and their MIME type: JPEG, PNG and WebP as they are, anything else as PNG.
+pub(crate) fn prepare_input(bytes: Vec<u8>) -> anyhow::Result<(Vec<u8>, &'static str, u32, u32)> {
+    let mime = match image::guess_format(&bytes) {
+        Ok(image::ImageFormat::Jpeg) => Some("image/jpeg"),
+        Ok(image::ImageFormat::Png) => Some("image/png"),
+        Ok(image::ImageFormat::WebP) => Some("image/webp"),
+        _ => None,
+    };
+    if let Some(mime) = mime {
+        let (w, h) = image::ImageReader::new(std::io::Cursor::new(&bytes))
+            .with_guessed_format()?
+            .into_dimensions()
+            .context("Failed to read the image size")?;
+        return Ok((bytes, mime, w, h));
+    }
+    let img = image::load_from_memory(&bytes).context("Failed to decode the image")?;
+    let mut png = Vec::new();
+    img.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .context("Failed to re-encode the image as PNG")?;
+    Ok((png, "image/png", img.width(), img.height()))
+}
+
+/// Read and normalise the input photos (size-limited like project references).
+fn load_inputs(paths: &[std::path::PathBuf]) -> Result<Vec<InputImage>, BackendError> {
+    paths
+        .iter()
+        .map(|path: &std::path::PathBuf| {
+            let load = || -> anyhow::Result<InputImage> {
+                let bytes = crate::fsguard::read_limited(path, crate::fsguard::MAX_REFERENCE_BYTES)
+                    .map_err(|e| anyhow::anyhow!("{e}"))
+                    .with_context(|| format!("Failed to read {}", path.display()))?;
+                let (data, mime, _, _) = prepare_input(bytes)
+                    .with_context(|| format!("{} is not a usable image", path.display()))?;
+                Ok(InputImage { mime, data })
+            };
+            load().map_err(|e| BackendError::ResourceLimit(format!("{e:#}")))
+        })
+        .collect()
+}
+
+fn request_body(
+    req: &GenerationRequest,
+    info: &ModelInfo,
+    images: &[InputImage],
+) -> serde_json::Value {
     let ratio = best_aspect_ratio(req.width, req.height, &info.aspect_ratios());
     let mut format = serde_json::json!({
         "type": "image",
@@ -125,9 +180,26 @@ fn request_body(req: &GenerationRequest, info: &ModelInfo) -> serde_json::Value 
     if let Some(size) = info.image_size(req.width, req.height) {
         format["image_size"] = size.into();
     }
+    // Photos first, then the instruction; without photos the plain prompt string.
+    let input = if images.is_empty() {
+        serde_json::json!(req.prompt)
+    } else {
+        let mut parts: Vec<serde_json::Value> = images
+            .iter()
+            .map(|i| {
+                serde_json::json!({
+                    "type": "image",
+                    "mime_type": i.mime,
+                    "data": base64::engine::general_purpose::STANDARD.encode(&i.data),
+                })
+            })
+            .collect();
+        parts.push(serde_json::json!({"type": "text", "text": req.prompt}));
+        parts.into()
+    };
     serde_json::json!({
         "model": req.model,
-        "input": req.prompt,
+        "input": input,
         "response_format": format,
     })
 }
@@ -665,14 +737,21 @@ impl ImageBackend for GeminiBackend {
             aspect_ratios: Some(info.aspect_ratios()),
             // Always PNG: WebP is converted locally.
             native_output_format: false,
-            max_references: 0,
+            max_references: MAX_INPUT_IMAGES,
         })
     }
 
     async fn submit(&self, req: &GenerationRequest) -> Result<JobHandle, BackendError> {
         let info = model_info(&req.model)?;
-        let body = request_body(req, info);
+        let images = load_inputs(&req.references)?;
+        let body = request_body(req, info, &images);
 
+        if !images.is_empty() {
+            eprintln!(
+                "Uploading {} input image(s) to Google Gemini.",
+                images.len()
+            );
+        }
         eprintln!("Generating with Gemini: \"{}\"", req.prompt);
         let resp = send_with_retry(
             || {
@@ -750,7 +829,51 @@ mod tests {
     }
 
     fn body(model: &str, width: u32, height: u32) -> serde_json::Value {
-        request_body(&req(model, width, height), model_info(model).unwrap())
+        request_body(&req(model, width, height), model_info(model).unwrap(), &[])
+    }
+
+    #[test]
+    fn body_with_input_images_sends_images_first_then_the_prompt() {
+        let model = DEFAULT_MODEL;
+        let images = [
+            InputImage {
+                mime: "image/jpeg",
+                data: vec![1, 2, 3],
+            },
+            InputImage {
+                mime: "image/png",
+                data: vec![4],
+            },
+        ];
+        let b = request_body(&req(model, 1024, 768), model_info(model).unwrap(), &images);
+        let input = b["input"].as_array().unwrap();
+        assert_eq!(input.len(), 3);
+        assert_eq!(input[0]["type"], "image");
+        assert_eq!(input[0]["mime_type"], "image/jpeg");
+        assert_eq!(input[0]["data"], "AQID");
+        assert_eq!(input[1]["mime_type"], "image/png");
+        assert_eq!(
+            input[2],
+            serde_json::json!({"type": "text", "text": "a cat"})
+        );
+        assert_eq!(b["response_format"]["aspect_ratio"], "4:3");
+    }
+
+    #[test]
+    fn load_inputs_normalises_photos_and_names_unreadable_ones() {
+        let dir = crate::models::testutil::TempDir::new();
+        let png = dir.path().join("a.png");
+        std::fs::write(
+            &png,
+            base64::engine::general_purpose::STANDARD
+                .decode(PNG_B64)
+                .unwrap(),
+        )
+        .unwrap();
+        let loaded = load_inputs(&[png]).unwrap();
+        assert_eq!(loaded[0].mime, "image/png");
+        let err = load_inputs(&[dir.path().join("missing.png")]).unwrap_err();
+        assert!(err.to_string().contains("missing.png"), "{err}");
     }
 
     #[test]
@@ -899,7 +1022,7 @@ mod tests {
         }
         let caps = backend.capabilities(DEFAULT_MODEL).await.unwrap();
         assert!(!caps.native_output_format);
-        assert_eq!(caps.max_references, 0);
+        assert_eq!(caps.max_references, 14);
         assert!(caps.model_revision.is_none());
         assert!(caps.aspect_ratios.unwrap().contains(&"8:1".to_string()));
     }
