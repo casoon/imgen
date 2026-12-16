@@ -27,6 +27,8 @@ import budgetSvg from '../../../captures/start-budget.svg?url';
 import budgetNarrowSvg from '../../../captures/start-budget-narrow.svg?url';
 import modelsSvg from '../../../captures/start-models.svg?url';
 import modelsNarrowSvg from '../../../captures/start-models-narrow.svg?url';
+import leuchtturm from '../../assets/leuchtturm.webp';
+import leuchtturmWinter from '../../assets/leuchtturm-winter.webp';
 import Diagram from '../../components/Diagram.astro';
 import { galleryImages, localGalleryImages } from '../../showcase';
 import { captures, commands, stats } from '../../start-page';
@@ -53,8 +55,8 @@ const alternates = [
   <Hero
     frame="glow-edge"
     lang="de"
-    title="Bilder aus einem Text-Prompt, auf der Kommandozeile."
-    lead="imgen ist ein Kommandozeilenwerkzeug, das aus einem Text-Prompt eine Bilddatei macht. Es sendet den Prompt an einen Cloud-Dienst (Replicate, Google Gemini oder Higgsfield) oder lässt ein Modell auf dem eigenen Rechner laufen und speichert das Ergebnis als PNG oder WebP."
+    title="Bilder, Foto-Bearbeitung, Ebenen und kurze Videos auf der Kommandozeile."
+    lead="imgen erzeugt Bilder aus einem Text-Prompt, bearbeitet ein eigenes Foto per Prompt, zerlegt ein Foto in einen Hintergrund und transparente Objektebenen und erzeugt kurze MP4-Clips aus einem Prompt oder einem Startbild. Die Erzeugung läuft bei Replicate, Google Gemini oder Higgsfield, bei Projekten auch auf dem eigenen Rechner; Bilder werden als PNG oder WebP gespeichert."
   >
     <img class="hero-mark" src={url('imgen-mark.svg')} width="72" height="72" alt="" />
     <Install commands={commands.install} label="Installation" />
@@ -100,7 +102,7 @@ const alternates = [
 
   <Section
     title="So funktioniert es"
-    lead="imgen erhält einen Prompt und auf Wunsch einen Anbieter und ein Modell, sendet den Job an diesen Anbieter, wartet auf das Bild und speichert es. Ohne `--provider` nutzt es Replicate. Der lokale Worker ist ein experimentelles Backend für Projekte (siehe unten)."
+    lead="imgen erhält einen Prompt, optional ein Foto oder ein Startbild, und auf Wunsch einen Anbieter und ein Modell, sendet den Job an diesen Anbieter, wartet auf das Bild oder Video und speichert es. Ohne `--provider` nutzt die Bilderzeugung Replicate. Der lokale Worker ist ein experimentelles Backend für Projekte (siehe unten)."
   >
     <Diagram name="how-it-works" format="svg" narrow={{ width: 456, height: 520 }} />
   </Section>
@@ -144,20 +146,60 @@ const alternates = [
 
   <Split
     eyebrow="Braucht GEMINI_API_KEY"
+    title="Eigenes Foto bearbeiten"
+    lead="`--image` übergibt ein Foto zusammen mit einem Prompt an Gemini. Das Modell bearbeitet das Foto: Landschaft, Bildausschnitt und Perspektive bleiben, nur das im Prompt Beschriebene ändert sich, etwa Sommer zu Winter oder ein Gletscher früher und heute. Ohne `--width` und `--height` behält das Ergebnis das Seitenverhältnis des Fotos, die lange Kante hat höchstens 2048 px."
+    points={[
+      'Das Foto wird zu Google hochgeladen; imgen gibt dazu eine Zeile aus.',
+      'Nur Gemini unterstützt `--image`; die Option ist wiederholbar, bis zu 14 Fotos.',
+      'Die Änderung beschreiben, nicht das ganze Bild, und nennen, was gleich bleiben muss.',
+    ]}
+    links={[{ label: 'Anleitung Foto bearbeiten (englisch)', href: url('docs/guides/edit-photos/') }]}
+  >
+    <CodeBlock code={commands.edit} lang="shell" title="Terminal" label="Shell" wrap />
+    <figure class="before-after">
+      <ul>
+        <li>
+          <img src={leuchtturm.src} width={leuchtturm.width} height={leuchtturm.height} alt="Ölgemälde eines Leuchtturms an einer Felsenküste im Sommerlicht" loading="lazy" decoding="async" />
+          <span>Vorher</span>
+        </li>
+        <li>
+          <img src={leuchtturmWinter.src} width={leuchtturmWinter.width} height={leuchtturmWinter.height} alt="Derselbe Leuchtturm und dieselbe Küste nach der Bearbeitung, mit Schnee auf den Felsen und Winterhimmel" loading="lazy" decoding="async" />
+          <span>Nachher</span>
+        </li>
+      </ul>
+      <figcaption>Ein mit Gemini erzeugtes Bild, anschließend mit <code>--image</code> und einem Winter-Prompt bearbeitet.</figcaption>
+    </figure>
+  </Split>
+
+  <Split
+    eyebrow="Braucht GEMINI_API_KEY"
     title="Layers: ein Foto, mehrere Parallax-Ebenen"
     lead="`imgen layers` zerlegt ein vorhandenes Foto mit Nano Banana 3 auf Gemini in einen deckenden Hintergrund und je eine transparente Ebene pro Objekt. Am selben Ort gestapelt ergeben die Ebenen wieder das Foto; mit unterschiedlicher Geschwindigkeit gegeneinander bewegt ergeben sie auf einer Webseite einen Parallax-Effekt. `--subjects` nennt 1 bis 6 Objekte; ohne die Angabe wählt das Modell 3 bis 6."
     points={[
       'Das Foto wird an Google Gemini gesendet und verlässt den Rechner.',
       'Jede Ebene wird als ein Bild berechnet, etwa 0,05 US-Dollar bei 2K; der Aufruf dauert einige Minuten.',
       'Der Hintergrund hinter einem entfernten Objekt wird vom Modell erfunden; die Kanten sollten geprüft werden.',
-      '`imgen video` macht kurze MP4-Clips aus einem Prompt oder Startbild, vorher mit Kostenschätzung.',
     ]}
     links={[
       { label: 'Layers-Anleitung (englisch)', href: url('docs/guides/layers/') },
-      { label: 'Videos-Anleitung (englisch)', href: url('docs/guides/videos/') },
     ]}
   >
     <CodeBlock code={commands.layers} lang="shell" title="Terminal" label="Shell" wrap />
+  </Split>
+
+  <Split
+    eyebrow="Gemini oder Higgsfield"
+    title="Kurze Videos"
+    lead="`imgen video` erzeugt einen kurzen MP4-Clip, bei den meisten Modellen 3 bis 15 Sekunden, aus einem Prompt und optional einem Start- und einem Endbild. Gemini (`gemini-omni-1.2-flash`, Standard) kommt mit einem Prompt allein aus; Higgsfield bietet Seedance- und Kling-Modelle, die mit Bildern arbeiten. Die Grenzen werden geprüft, bevor etwas gesendet wird."
+    points={[
+      'imgen gibt zuerst eine Kostenschätzung aus; über 1 USD oder ohne Terminal an stdin startet der Lauf nur mit `--yes`.',
+      '`--estimate` gibt die Schätzung aus und hält an; bei Gemini braucht das kein Netz.',
+      'Start- und Endbilder gehen an den Anbieter. Gemini-Clips haben immer Ton, Higgsfield-Clips nur mit `--audio`.',
+    ]}
+    reverse
+    links={[{ label: 'Anleitung Videos (englisch)', href: url('docs/guides/videos/') }]}
+  >
+    <CodeBlock code={commands.video} lang="shell" title="Terminal" label="Shell" wrap />
   </Split>
 
   <Split
@@ -332,6 +374,10 @@ const alternates = [
     lang="de"
     items={[
       {
+        q: 'Was kann imgen außer Bilder zu erzeugen?',
+        a: 'Es bearbeitet ein eigenes Foto per Prompt (`--image`, Gemini), zerlegt ein Foto in einen Hintergrund und transparente Ebenen (`imgen layers`), erzeugt kurze MP4-Clips (`imgen video`), schneidet aus einem Master viele Formate und baut Bildserien aus einem Projektmanifest.',
+      },
+      {
         q: 'Welchen Anbieter soll ich wählen?',
         a: 'imgen bewertet die Anbieter nicht. Replicate ist der Standard und nimmt jedes Modell, das einen Prompt annimmt. Gemini und Higgsfield bieten je eine feste Modellliste; `imgen layers` läuft nur mit Gemini. Den Ausschlag geben das gewünschte Modell und das vorhandene oder neu anzulegende Konto.',
       },
@@ -415,6 +461,35 @@ const alternates = [
   .hero-gallery figcaption {
     margin-top: 10px;
     font-size: 14px;
+  }
+  .before-after {
+    margin: 16px 0 0;
+  }
+  .before-after ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .before-after img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 10px;
+  }
+  .before-after span {
+    display: block;
+    margin-top: 6px;
+    font-size: 14px;
+  }
+  .before-after figcaption {
+    margin-top: 10px;
+    font-size: 14px;
+  }
+  .before-after figcaption code {
+    white-space: nowrap;
   }
   .hero-mark {
     display: block;

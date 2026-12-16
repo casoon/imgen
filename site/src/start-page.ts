@@ -51,6 +51,12 @@ imgen "A sunset over the ocean" --out sunset.png
 
 # Same prompt with Gemini (needs GEMINI_API_KEY)
 imgen "A sunset over the ocean" --provider gemini --out sunset-gemini.png`,
+  edit: `imgen --provider gemini "Same scene in deep winter, snow on the ground" \\
+  --image leuchtturm.png --out leuchtturm-winter.png`,
+  video: `imgen video "A lighthouse in a storm, waves crashing" --out storm.mp4
+imgen video "Slow orbit around the Earth" --image earth.png --out earth.mp4 \\
+  --provider higgsfield --duration 8
+imgen video "Slow orbit around the Earth" --image earth.png --estimate`,
   layers: `imgen layers photo.jpg --out-dir public/parallax --subjects "person, bike" --webp
 # writes layer-00-background.webp, layer-01-person.webp,
 # layer-02-bike.webp and layers.json into public/parallax/`,

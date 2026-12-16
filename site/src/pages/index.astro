@@ -27,6 +27,8 @@ import budgetSvg from '../../captures/start-budget.svg?url';
 import budgetNarrowSvg from '../../captures/start-budget-narrow.svg?url';
 import modelsSvg from '../../captures/start-models.svg?url';
 import modelsNarrowSvg from '../../captures/start-models-narrow.svg?url';
+import leuchtturm from '../assets/leuchtturm.webp';
+import leuchtturmWinter from '../assets/leuchtturm-winter.webp';
 import Diagram from '../components/Diagram.astro';
 import { galleryImages, localGalleryImages } from '../showcase';
 import { captures, commands, stats } from '../start-page';
@@ -52,8 +54,8 @@ const alternates = [
 <Base alternates={alternates}>
   <Hero
     frame="glow-edge"
-    title="Images from a text prompt, on the command line."
-    lead="imgen is a command-line tool that turns a text prompt into an image file. It sends the prompt to a cloud service (Replicate, Google Gemini or Higgsfield) or runs a model on your own machine, and saves the result as PNG or WebP."
+    title="Images, photo edits, layers and short videos from the command line."
+    lead="imgen generates images from a text prompt, edits your own photo with a prompt, splits a photo into a background and transparent object layers, and makes short MP4 clips from a prompt or a start image. Generation runs at Replicate, Google Gemini or Higgsfield, or for projects on your own machine; images are saved as PNG or WebP."
   >
     <img class="hero-mark" src={url('imgen-mark.svg')} width="72" height="72" alt="" />
     <Install commands={commands.install} />
@@ -98,7 +100,7 @@ const alternates = [
 
   <Section
     title="How it works"
-    lead="You give imgen a prompt and, if you like, a provider and a model. imgen sends the job to that provider, waits for the image and saves it. Without `--provider` it uses Replicate. The local worker is an experimental backend for projects (see below)."
+    lead="You give imgen a prompt, optionally a photo or a start image, and, if you like, a provider and a model. imgen sends the job to that provider, waits for the image or video and saves it. Without `--provider` image generation uses Replicate. The local worker is an experimental backend for projects (see below)."
   >
     <Diagram name="how-it-works" format="svg" narrow={{ width: 456, height: 520 }} />
   </Section>
@@ -141,20 +143,60 @@ const alternates = [
 
   <Split
     eyebrow="Needs GEMINI_API_KEY"
+    title="Edit your own photo"
+    lead="`--image` hands a photo to Gemini together with a prompt. The model edits the photo: landscape, framing and perspective stay, only what the prompt describes changes, for example summer to winter or a glacier then and now. Without `--width` and `--height` the result keeps the aspect ratio of the photo, with the longer edge at most 2048 px."
+    points={[
+      'The photo is uploaded to Google; imgen prints a line when it does.',
+      'Only Gemini supports `--image`; the option is repeatable, up to 14 photos.',
+      'Describe the change, not the whole picture, and name what must stay the same.',
+    ]}
+    links={[{ label: 'Photo editing guide', href: url('docs/guides/edit-photos/') }]}
+  >
+    <CodeBlock code={commands.edit} lang="shell" title="terminal" label="Shell" wrap />
+    <figure class="before-after">
+      <ul>
+        <li>
+          <img src={leuchtturm.src} width={leuchtturm.width} height={leuchtturm.height} alt="Oil painting of a lighthouse on a rocky coast in summer light" loading="lazy" decoding="async" />
+          <span>Before</span>
+        </li>
+        <li>
+          <img src={leuchtturmWinter.src} width={leuchtturmWinter.width} height={leuchtturmWinter.height} alt="The same lighthouse and coast after the edit, with snow on the rocks and a winter sky" loading="lazy" decoding="async" />
+          <span>After</span>
+        </li>
+      </ul>
+      <figcaption>An image generated with Gemini, then edited with <code>--image</code> and a winter prompt.</figcaption>
+    </figure>
+  </Split>
+
+  <Split
+    eyebrow="Needs GEMINI_API_KEY"
     title="Layers: one photo, several parallax layers"
     lead="`imgen layers` splits an existing photo into an opaque background and one transparent layer per object, using Nano Banana 3 on Gemini. Stacked in the same position the layers give the photo again; moved against each other at different speeds they give a parallax effect on a web page. `--subjects` names 1 to 6 objects; without it the model chooses 3 to 6."
     points={[
       'The photo is sent to Google Gemini, so it leaves your machine.',
       'Each layer is billed as one image, about $0.05 at 2K; the call takes a few minutes.',
       'The background behind a removed object is invented by the model, so check the edges.',
-      '`imgen video` makes short MP4 clips from a prompt or a start image, with a cost estimate first.',
     ]}
     links={[
       { label: 'Layers guide', href: url('docs/guides/layers/') },
-      { label: 'Videos guide', href: url('docs/guides/videos/') },
     ]}
   >
     <CodeBlock code={commands.layers} lang="shell" title="terminal" label="Shell" wrap />
+  </Split>
+
+  <Split
+    eyebrow="Gemini or Higgsfield"
+    title="Short videos"
+    lead="`imgen video` makes a short MP4 clip, 3 to 15 seconds for most models, from a prompt and optionally a start image and an end image. Gemini (`gemini-omni-1.2-flash`, the default) takes a prompt alone; Higgsfield offers Seedance and Kling models that work from images. Limits are checked before anything is sent."
+    points={[
+      'imgen prints a cost estimate first; above 1 USD, or when stdin is not a terminal, the run starts only with `--yes`.',
+      '`--estimate` prints the estimate and stops; for Gemini it needs no network.',
+      'Start and end images are sent to the provider. Gemini clips always have sound; Higgsfield clips only with `--audio`.',
+    ]}
+    reverse
+    links={[{ label: 'Videos guide', href: url('docs/guides/videos/') }]}
+  >
+    <CodeBlock code={commands.video} lang="shell" title="terminal" label="Shell" wrap />
   </Split>
 
   <Split
@@ -327,6 +369,10 @@ const alternates = [
   <Faq
     items={[
       {
+        q: 'What can imgen do besides generating images?',
+        a: 'It edits your own photo with a prompt (`--image`, Gemini), splits a photo into a background and transparent layers (`imgen layers`), makes short MP4 clips (`imgen video`), crops one master into many formats, and builds image series from a project manifest.',
+      },
+      {
         q: 'Which provider should I pick?',
         a: 'imgen does not rank providers. Replicate is the default and takes any model that accepts a prompt. Gemini and Higgsfield each offer a fixed list of models, and `imgen layers` runs on Gemini only. The model you want and the account you have or are willing to create decide.',
       },
@@ -410,6 +456,35 @@ const alternates = [
   .hero-gallery figcaption {
     margin-top: 10px;
     font-size: 14px;
+  }
+  .before-after {
+    margin: 16px 0 0;
+  }
+  .before-after ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .before-after img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 10px;
+  }
+  .before-after span {
+    display: block;
+    margin-top: 6px;
+    font-size: 14px;
+  }
+  .before-after figcaption {
+    margin-top: 10px;
+    font-size: 14px;
+  }
+  .before-after figcaption code {
+    white-space: nowrap;
   }
   .hero-mark {
     display: block;

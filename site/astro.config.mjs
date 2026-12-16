@@ -11,8 +11,8 @@ export default defineConfig({
       name: 'imgen',
       casoon: { path: '/ki-automatisierung/', label: 'KI-Automatisierung' },
       description:
-        'A Rust CLI that generates images from a text prompt with Replicate, Google Gemini or Higgsfield, splits photos into parallax layers, and builds image series from a project manifest. Also a library, an HTTP API and an MCP server.',
-      tagline: 'Generate images from the command line',
+        'A Rust CLI that generates images from a text prompt, edits your own photos, splits photos into parallax layers and makes short videos, with Replicate, Google Gemini or Higgsfield. Also crops, image series from a project manifest, a library, an HTTP API and an MCP server.',
+      tagline: 'Images, photo edits, layers and clips from the CLI',
       repo: 'casoon/imgen',
       license: 'MIT',
       branch: 'master',
