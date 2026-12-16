@@ -107,7 +107,7 @@ powershell -ExecutionPolicy Bypass -c "irm https://github.com/casoon/imgen/relea
 Both installers verify the SHA-256 checksum and put `imgen` into `~/.local/bin` (or
 `$XDG_BIN_HOME`), adding that directory to `PATH` if it is missing. Set
 `IMGEN_UNMANAGED_INSTALL=<dir>` to install into another directory without touching `PATH`. To
-pin a release, replace `latest/download` with `download/v0.6.0`.
+pin a release, replace `latest/download` with `download/v0.7.0`.
 
 Official binaries come only from the GitHub releases of `casoon/imgen`, built there by the
 release workflow, never on a developer machine. Every release file, the installers included, carries
