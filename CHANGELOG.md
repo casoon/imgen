@@ -11,6 +11,17 @@ All notable changes to this project are documented in this file. The format foll
   command stays `imgen`. Details:
   [Installation](https://casoon.github.io/imgen/docs/getting-started/installation/).
 
+### Changed
+
+- **Release:** the installers carry a signed build provenance attestation like the archives; each
+  release adds a CycloneDX SBOM, and the binaries embed their dependency list for `cargo audit bin`.
+  crates.io is published after the GitHub release exists.
+
+### Fixed
+
+- **Install:** `install.sh` honours `IMGEN_INSTALL_DIR` (or `INSTALL_DIR`) again and installs into
+  that directory; `IMGEN_VERSION` pins a release like `VERSION`.
+
 ## [0.6.0] - 2026-12-16
 
 ### Added

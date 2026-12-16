@@ -108,8 +108,9 @@ Both installers verify the SHA-256 checksum and put `imgen` into `~/.local/bin` 
 pin a release, replace `latest/download` with `download/v0.6.0`.
 
 Official binaries come only from the GitHub releases of `casoon/imgen`, built there by the
-release workflow, never on a developer machine. To verify a download by hand, check the hash and
-the signed build provenance:
+release workflow, never on a developer machine. Every release file, the installers included, carries
+a signed build provenance attestation, and each release has a CycloneDX SBOM (`imgen.cdx.xml`). To
+verify a download by hand, check the hash and the attestation:
 
 ```bash
 shasum -a 256 -c imgen-aarch64-apple-darwin.tar.gz.sha256

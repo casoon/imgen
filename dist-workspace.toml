@@ -1,7 +1,8 @@
 [workspace]
 members = ["cargo:."]
 
-# Config for 'dist'
+# Config for 'dist'. release.yml is generated from this file by `dist generate`;
+# never edit release.yml by hand (its plan job fails when it drifts).
 [dist]
 # The preferred dist version to use in CI (Cargo.toml SemVer syntax)
 cargo-dist-version = "0.34.0"
@@ -24,11 +25,22 @@ targets = [
 install-path = ["$XDG_BIN_HOME/", "~/.local/bin"]
 # Whether to install an updater program
 install-updater = false
-# Signed build provenance for every archive (release-integrity)
+# Signed build provenance for every release file (release-integrity); in the
+# host phase, so the installers are covered as well as the archives
 github-attestations = true
+github-attestations-phase = "host"
+# Embed the dependency list in the binary, so `cargo audit bin imgen` can check it
+cargo-auditable = true
+# CycloneDX SBOM per release
+cargo-cyclonedx = true
+# crates.io (as imgen-cli) after the GitHub release exists
+publish-jobs = ["./publish-crates"]
 
 # Linux arm64 on GitHub's own arm runner instead of cross-compiling
 [dist.github-custom-runners]
 aarch64-unknown-linux-musl = "ubuntu-24.04-arm"
 # Windows arm64 natively: the default cross-build (cargo-xwin on Linux) cannot compile ring's C code
 aarch64-pc-windows-msvc = "windows-11-arm"
+
+[dist.github-custom-job-permissions]
+"publish-crates" = { contents = "read", id-token = "write" }
