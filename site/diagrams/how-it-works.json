@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "type": "flow",
   "title": "How imgen turns a prompt into an image file",
-  "description": "You pass a prompt. imgen sends it to the provider chosen with --provider: Replicate (the default), Gemini or Higgsfield. The experimental local backend runs a model on your own machine, for projects. The provider returns an image, and imgen saves it as PNG or WebP.",
+  "description": "You pass a prompt. imgen sends it to the provider chosen with --provider: Replicate (the default), Gemini or Higgsfield. The experimental local backend runs a model on your own machine with MFLUX on Apple Silicon, for projects. The provider returns an image, and imgen saves it as PNG or WebP.",
   "source": "docs/guides/models.md, README.md (providers) and docs/reference/cli.md (--provider, --backend local), as of 2026-12-16",
   "width": 1084,
-  "height": 300,
+  "height": 314,
   "flow": {
     "nodes": [
       {
@@ -37,6 +37,7 @@
       {
         "id": "local",
         "label": "Local",
+        "sublabel": "MFLUX",
         "kind": "io"
       },
       {
