@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Changed
+
+- **Site:** the start page opens with one ship's-deck photo, split with `imgen layers` into sky, sea
+  and ship; the layers shift against each other as you scroll or move the mouse. It replaces the
+  four lighthouse tiles.
+
 ## [0.7.0] - 2026-12-16
 
 ### Added

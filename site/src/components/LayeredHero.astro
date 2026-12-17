@@ -1,0 +1,189 @@
+---
+// Hero image with depth, built with `imgen layers`. The flat photo is the LCP image and stands
+// alone without JavaScript. The layers of the same photo sit on top of it in the same position;
+// they load after the page and shift against each other on scroll and with the mouse. The
+// background layer covers the whole frame, so nothing shows twice where a layer moves.
+// No perpetual motion: they move apart once when they fade in (about 1 s), then only on scroll
+// or mouse. With reduced motion, save-data or a slow connection only the photo is shown.
+// The site has no image service (no sharp): each picture comes in two prepared widths.
+import type { ImageMetadata } from 'astro';
+
+type Pair = { small: ImageMetadata; large: ImageMetadata };
+
+interface Props {
+  photo: Pair;
+  alt: string;
+  /** Back to front; depth 0 = far, 1 = near. */
+  layers: (Pair & { depth: number })[];
+  sizes: string;
+}
+
+const { photo, alt, layers, sizes } = Astro.props;
+const srcset = (p: Pair) => `${p.small.src} ${p.small.width}w, ${p.large.src} ${p.large.width}w`;
+---
+
+<div class="layered" data-layered>
+  <img
+    src={photo.large.src}
+    srcset={srcset(photo)}
+    sizes={sizes}
+    width={photo.large.width}
+    height={photo.large.height}
+    alt={alt}
+    class="layered-img"
+    fetchpriority="high"
+    decoding="async"
+  />
+  <template>
+    <div class="layered-stack" aria-hidden="true">
+      {
+        layers.map((l) => (
+          <img
+            src={l.large.src}
+            srcset={srcset(l)}
+            sizes={sizes}
+            width={l.large.width}
+            height={l.large.height}
+            alt=""
+            class="layered-img layered-layer"
+            data-depth={l.depth}
+            decoding="async"
+          />
+        ))
+      }
+    </div>
+  </template>
+</div>
+
+<style>
+  .layered {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 2000 / 721;
+  }
+  .layered :global(.layered-img) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .layered :global(.layered-layer) {
+    transform-origin: 50% 100%;
+  }
+  .layered :global(.layered-stack) {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.5s ease;
+  }
+  .layered :global(.layered-stack.is-ready) {
+    opacity: 1;
+  }
+  @media (max-width: 640px) {
+    .layered {
+      aspect-ratio: 4 / 3;
+    }
+  }
+</style>
+
+<script>
+  function calm(): boolean {
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } })
+      .connection;
+    return (
+      matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      connection?.saveData === true ||
+      /(^|-)2g$|^3g$/.test(connection?.effectiveType ?? '')
+    );
+  }
+
+  function start(stage: HTMLElement) {
+    const tpl = stage.querySelector('template');
+    if (!tpl) return;
+    const stack = (tpl.content.firstElementChild as HTMLElement).cloneNode(true) as HTMLElement;
+    const imgs = [...stack.querySelectorAll<HTMLImageElement>('img')];
+    stage.append(stack);
+    Promise.all(imgs.map((i) => i.decode().catch(() => undefined))).then(() => {
+      if (imgs.some((i) => !i.complete || i.naturalWidth === 0)) {
+        stack.remove();
+        return;
+      }
+      stack.classList.add('is-ready');
+      move(stage, imgs);
+    });
+  }
+
+  function move(stage: HTMLElement, imgs: HTMLImageElement[]) {
+    // Each layer eases towards a target from scroll and mouse position.
+    const layers = imgs.map((el) => ({ el, d: Number(el.dataset.depth), x: 0, y: 0, s: 1 }));
+    const area = stage.closest('section') ?? stage;
+    let mx = 0;
+    let my = 0;
+    let visible = true;
+    let queued = false;
+
+    const target = (d: number, h: number, p: number) => ({
+      // The near layer only ever moves down: moving up would open a gap at the bottom edge.
+      y: p * h * 0.16 * (1 - d) + (0.5 - my) * 18 * d,
+      x: mx * -32 * d,
+      s: 1.04 + 0.035 * d + p * 0.08 * (1 - d * 0.5),
+    });
+
+    function draw() {
+      queued = false;
+      if (!visible) return;
+      const r = stage.getBoundingClientRect();
+      const p = Math.min(1, Math.max(0, (innerHeight * 0.35 - r.top) / (r.height + innerHeight * 0.35)));
+      let moving = false;
+      for (const l of layers) {
+        const t = target(l.d, r.height, p);
+        l.x += (t.x - l.x) * 0.08;
+        l.y += (t.y - l.y) * 0.08;
+        l.s += (t.s - l.s) * 0.06;
+        if (Math.abs(t.x - l.x) + Math.abs(t.y - l.y) > 0.1 || Math.abs(t.s - l.s) > 0.0002) moving = true;
+        l.el.style.transform = `translate3d(${l.x.toFixed(2)}px, ${l.y.toFixed(2)}px, 0) scale(${l.s.toFixed(4)})`;
+      }
+      if (moving) queue();
+    }
+
+    function queue() {
+      if (!queued) {
+        queued = true;
+        requestAnimationFrame(draw);
+      }
+    }
+
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      for (const { el } of layers) el.style.willChange = visible ? 'transform' : '';
+      queue();
+    }).observe(stage);
+
+    addEventListener('scroll', queue, { passive: true });
+    addEventListener('resize', queue, { passive: true });
+    if (matchMedia('(pointer: fine)').matches) {
+      area.addEventListener('pointermove', (e) => {
+        const r = area.getBoundingClientRect();
+        mx = ((e as PointerEvent).clientX - r.left) / r.width - 0.5;
+        my = ((e as PointerEvent).clientY - r.top) / r.height - 0.5;
+        queue();
+      });
+      area.addEventListener('pointerleave', () => {
+        mx = 0;
+        my = 0;
+        queue();
+      });
+    }
+    queue();
+  }
+
+  function init() {
+    if (calm()) return;
+    for (const stage of document.querySelectorAll<HTMLElement>('[data-layered]')) start(stage);
+  }
+
+  const later = () => ('requestIdleCallback' in window ? requestIdleCallback(init, { timeout: 2000 }) : setTimeout(init, 200));
+  if (document.readyState === 'complete') later();
+  else addEventListener('load', later, { once: true });
+</script>

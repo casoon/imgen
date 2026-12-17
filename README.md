@@ -4,7 +4,7 @@ imgen is a command-line tool for images and short videos. It generates images fr
 edits your own photo with a prompt, splits a photo into a background and transparent object layers,
 and makes short MP4 clips from a prompt or a start image. It also crops one master image into many
 formats and builds image series from a YAML manifest. Generation runs at a cloud provider (Replicate,
-Google Gemini or Higgsfield, chosen with `--provider`) or, for projects, on your own machine; images
+Google Gemini or Higgsfield, chosen with `--provider`) or, for projects, with local models (experimental); images
 are saved as PNG or WebP.
 
 **Website and documentation:** [casoon.github.io/imgen](https://casoon.github.io/imgen/)

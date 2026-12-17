@@ -34,24 +34,32 @@ import modelsSvg from '../../captures/start-models.svg?url';
 import modelsNarrowSvg from '../../captures/start-models-narrow.svg?url';
 import leuchtturm from '../assets/leuchtturm.webp';
 import leuchtturmWinter from '../assets/leuchtturm-winter.webp';
-import heroGenerated from '../assets/hero-generated.webp';
-import heroEdited from '../assets/hero-edited.webp';
-import heroLayer from '../assets/hero-layer.webp';
-import heroVideo from '../assets/hero-video.webp';
 import layerBackground from '../assets/layer-background.webp';
 import layerLighthouse from '../assets/layer-lighthouse.webp';
 import layerBackgroundSmall from '../assets/layer-background-small.webp';
 import layerLighthouseChecker from '../assets/layer-lighthouse-checker.webp';
 import videoPoster from '../assets/video-poster.webp';
+import deck800 from '../assets/deck/deck-800.webp';
+import deck1600 from '../assets/deck/deck-1600.webp';
+import deckBackground800 from '../assets/deck/layer-background-800.webp';
+import deckBackground1600 from '../assets/deck/layer-background-1600.webp';
+import deckSky800 from '../assets/deck/layer-sky-800.webp';
+import deckSky1600 from '../assets/deck/layer-sky-1600.webp';
+import deckSea800 from '../assets/deck/layer-sea-800.webp';
+import deckSea1600 from '../assets/deck/layer-sea-1600.webp';
+import deckShip800 from '../assets/deck/layer-ship-800.webp';
+import deckShip1600 from '../assets/deck/layer-ship-1600.webp';
 import Diagram from '../components/Diagram.astro';
+import LayeredHero from '../components/LayeredHero.astro';
 import { galleryImages, localGalleryImages } from '../showcase';
 import { captures, commands, stats } from '../start-page';
 
-const heroTiles = [
-  { image: heroGenerated, label: 'Generated', href: url('docs/guides/models/'), alt: 'Oil painting of a lighthouse on a rocky coast, generated from a text prompt' },
-  { image: heroEdited, label: 'Edited with --image', href: url('docs/guides/edit-photos/'), alt: 'The same lighthouse and coast edited to winter, with snow on the rocks' },
-  { image: heroLayer, label: 'Transparent layer', href: url('docs/guides/layers/'), alt: 'The lighthouse cut out as a transparent layer, shown on a checkerboard' },
-  { image: heroVideo, label: 'Frame of a video clip', href: url('docs/guides/videos/'), alt: 'A frame from a short video clip of a lighthouse in a storm' },
+const deckPhoto = { small: deck800, large: deck1600 };
+const deckLayers = [
+  { small: deckBackground800, large: deckBackground1600, depth: 0 },
+  { small: deckSky800, large: deckSky1600, depth: 0.15 },
+  { small: deckSea800, large: deckSea1600, depth: 0.4 },
+  { small: deckShip800, large: deckShip1600, depth: 1 },
 ];
 
 const strip = gallery.images.slice(0, 4).map((img) => ({
@@ -74,11 +82,10 @@ const alternates = [
 
 <Base alternates={alternates}>
   <Hero
-    frame="glow-edge"
+    layout="editorial"
     title="Images, photo edits, layers and short videos from the command line."
-    lead="imgen generates images from a text prompt, edits your own photo with a prompt, splits a photo into a background and transparent object layers, and makes short MP4 clips from a prompt or a start image. Generation runs at Replicate, Google Gemini or Higgsfield, or for projects on your own machine; images are saved as PNG or WebP."
+    lead="imgen generates images from a text prompt, edits your own photo with a prompt, splits a photo into a background and transparent object layers, and makes short MP4 clips from a prompt or a start image. Generation runs at Replicate, Google Gemini or Higgsfield, or for projects with local models (experimental); images are saved as PNG or WebP."
   >
-    <img class="hero-mark" src={url('imgen-mark.svg')} width="72" height="72" alt="" />
     <Install commands={commands.install} />
     <Badges>
       <Badge>MIT</Badge>
@@ -87,26 +94,14 @@ const alternates = [
       <Badge>macOS, Linux, Windows</Badge>
     </Badges>
     <Fragment slot="output">
-      <figure class="hero-gallery">
-        <ul>
-          {
-            heroTiles.map((tile) => (
-              <li>
-                <a href={tile.href}>
-                  <img
-                    src={tile.image.src}
-                    width={tile.image.width}
-                    height={tile.image.height}
-                    alt={tile.alt}
-                    decoding="async"
-                  />
-                  <span>{tile.label}</span>
-                </a>
-              </li>
-            ))
-          }
-        </ul>
-        <figcaption>All four made with imgen: one image, edited, split into layers, plus a frame from a video clip.</figcaption>
+      <figure class="hero-deck">
+        <LayeredHero
+          photo={deckPhoto}
+          alt="Bow of a ship at sea, railing, searchlight and lifebuoy, the sun low over the water"
+          layers={deckLayers}
+          sizes="(min-width: 1200px) 1200px, 100vw"
+        />
+        <figcaption>One photo, split with <code>imgen layers</code> into sky, sea and ship; the layers shift against each other as you scroll or move the mouse.</figcaption>
       </figure>
     </Fragment>
   </Hero>
@@ -549,46 +544,14 @@ const alternates = [
   .terminal-demo.xwide {
     max-width: 1066px;
   }
-  .hero-gallery {
+  .hero-deck {
     margin: 0;
-    padding: 12px 12px 14px;
-    background: var(--surface);
-    border-radius: var(--r-card);
   }
-  .hero-gallery ul {
-    list-style: none;
+  .hero-deck figcaption {
     margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-  }
-  .hero-gallery img {
-    display: block;
-    width: 100%;
-    height: auto;
-    aspect-ratio: 1;
-    object-fit: cover;
-    border-radius: 10px;
-  }
-  .hero-gallery li a {
-    position: relative;
-    display: block;
-  }
-  .hero-gallery li span {
-    position: absolute;
-    left: 8px;
-    bottom: 8px;
-    padding: 3px 8px;
-    border-radius: 6px;
-    background: rgb(0 0 0 / 0.72);
-    color: #fff;
-    font-size: 13px;
-    line-height: 1.3;
-  }
-  .hero-gallery figcaption {
-    margin: 12px 4px 0;
+    padding: 10px 16px 14px;
     font-size: 14px;
+    color: var(--muted);
   }
   .layer-demo {
     margin: 16px 0 0;
@@ -684,12 +647,6 @@ const alternates = [
   }
   .before-after figcaption code {
     white-space: nowrap;
-  }
-  .hero-mark {
-    display: block;
-    width: 72px;
-    height: 72px;
-    margin: 0 0 20px;
   }
   .hero-out {
     text-align: left;

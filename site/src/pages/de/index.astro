@@ -34,24 +34,32 @@ import modelsSvg from '../../../captures/start-models.svg?url';
 import modelsNarrowSvg from '../../../captures/start-models-narrow.svg?url';
 import leuchtturm from '../../assets/leuchtturm.webp';
 import leuchtturmWinter from '../../assets/leuchtturm-winter.webp';
-import heroGenerated from '../../assets/hero-generated.webp';
-import heroEdited from '../../assets/hero-edited.webp';
-import heroLayer from '../../assets/hero-layer.webp';
-import heroVideo from '../../assets/hero-video.webp';
 import layerBackground from '../../assets/layer-background.webp';
 import layerLighthouse from '../../assets/layer-lighthouse.webp';
 import layerBackgroundSmall from '../../assets/layer-background-small.webp';
 import layerLighthouseChecker from '../../assets/layer-lighthouse-checker.webp';
 import videoPoster from '../../assets/video-poster.webp';
+import deck800 from '../../assets/deck/deck-800.webp';
+import deck1600 from '../../assets/deck/deck-1600.webp';
+import deckBackground800 from '../../assets/deck/layer-background-800.webp';
+import deckBackground1600 from '../../assets/deck/layer-background-1600.webp';
+import deckSky800 from '../../assets/deck/layer-sky-800.webp';
+import deckSky1600 from '../../assets/deck/layer-sky-1600.webp';
+import deckSea800 from '../../assets/deck/layer-sea-800.webp';
+import deckSea1600 from '../../assets/deck/layer-sea-1600.webp';
+import deckShip800 from '../../assets/deck/layer-ship-800.webp';
+import deckShip1600 from '../../assets/deck/layer-ship-1600.webp';
 import Diagram from '../../components/Diagram.astro';
+import LayeredHero from '../../components/LayeredHero.astro';
 import { galleryImages, localGalleryImages } from '../../showcase';
 import { captures, commands, stats } from '../../start-page';
 
-const heroTiles = [
-  { image: heroGenerated, label: 'Erzeugt', href: url('docs/guides/models/'), alt: 'Ölgemälde eines Leuchtturms an einer Felsenküste, aus einem Text-Prompt erzeugt' },
-  { image: heroEdited, label: 'Mit --image bearbeitet', href: url('docs/guides/edit-photos/'), alt: 'Derselbe Leuchtturm und dieselbe Küste im Winter, mit Schnee auf den Felsen' },
-  { image: heroLayer, label: 'Transparente Ebene', href: url('docs/guides/layers/'), alt: 'Der Leuchtturm als freigestellte, transparente Ebene auf einem Schachbrettmuster' },
-  { image: heroVideo, label: 'Bild aus einem Videoclip', href: url('docs/guides/videos/'), alt: 'Ein Bild aus einem kurzen Videoclip eines Leuchtturms im Sturm' },
+const deckPhoto = { small: deck800, large: deck1600 };
+const deckLayers = [
+  { small: deckBackground800, large: deckBackground1600, depth: 0 },
+  { small: deckSky800, large: deckSky1600, depth: 0.15 },
+  { small: deckSea800, large: deckSea1600, depth: 0.4 },
+  { small: deckShip800, large: deckShip1600, depth: 1 },
 ];
 
 const strip = gallery.images.slice(0, 4).map((img) => ({
@@ -74,12 +82,11 @@ const alternates = [
 
 <Base lang="de" alternates={alternates}>
   <Hero
-    frame="glow-edge"
+    layout="editorial"
     lang="de"
     title="Bilder, Foto-Bearbeitung, Ebenen und kurze Videos auf der Kommandozeile."
-    lead="imgen erzeugt Bilder aus einem Text-Prompt, bearbeitet ein eigenes Foto per Prompt, zerlegt ein Foto in einen Hintergrund und transparente Objektebenen und erzeugt kurze MP4-Clips aus einem Prompt oder einem Startbild. Die Erzeugung läuft bei Replicate, Google Gemini oder Higgsfield, bei Projekten auch auf dem eigenen Rechner; Bilder werden als PNG oder WebP gespeichert."
+    lead="imgen erzeugt Bilder aus einem Text-Prompt, bearbeitet ein eigenes Foto per Prompt, zerlegt ein Foto in einen Hintergrund und transparente Objektebenen und erzeugt kurze MP4-Clips aus einem Prompt oder einem Startbild. Die Erzeugung läuft bei Replicate, Google Gemini oder Higgsfield, bei Projekten auch mit lokalen Modellen (experimentell); Bilder werden als PNG oder WebP gespeichert."
   >
-    <img class="hero-mark" src={url('imgen-mark.svg')} width="72" height="72" alt="" />
     <Install commands={commands.install} label="Installation" />
     <Badges>
       <Badge>MIT</Badge>
@@ -88,26 +95,14 @@ const alternates = [
       <Badge>macOS, Linux, Windows</Badge>
     </Badges>
     <Fragment slot="output">
-      <figure class="hero-gallery">
-        <ul>
-          {
-            heroTiles.map((tile) => (
-              <li>
-                <a href={tile.href}>
-                  <img
-                    src={tile.image.src}
-                    width={tile.image.width}
-                    height={tile.image.height}
-                    alt={tile.alt}
-                    decoding="async"
-                  />
-                  <span>{tile.label}</span>
-                </a>
-              </li>
-            ))
-          }
-        </ul>
-        <figcaption>Alle vier mit imgen erstellt: ein Bild, bearbeitet, in Ebenen zerlegt, dazu ein Bild aus einem Videoclip.</figcaption>
+      <figure class="hero-deck">
+        <LayeredHero
+          photo={deckPhoto}
+          alt="Bug eines Schiffs auf See mit Reling, Scheinwerfer und Rettungsring, die Sonne tief über dem Wasser"
+          layers={deckLayers}
+          sizes="(min-width: 1200px) 1200px, 100vw"
+        />
+        <figcaption>Ein Foto, mit <code>imgen layers</code> in Himmel, Meer und Schiff zerlegt; die Ebenen verschieben sich beim Scrollen und mit der Maus gegeneinander.</figcaption>
       </figure>
     </Fragment>
   </Hero>
@@ -554,46 +549,14 @@ const alternates = [
   .terminal-demo.xwide {
     max-width: 1066px;
   }
-  .hero-gallery {
+  .hero-deck {
     margin: 0;
-    padding: 12px 12px 14px;
-    background: var(--surface);
-    border-radius: var(--r-card);
   }
-  .hero-gallery ul {
-    list-style: none;
+  .hero-deck figcaption {
     margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-  }
-  .hero-gallery img {
-    display: block;
-    width: 100%;
-    height: auto;
-    aspect-ratio: 1;
-    object-fit: cover;
-    border-radius: 10px;
-  }
-  .hero-gallery li a {
-    position: relative;
-    display: block;
-  }
-  .hero-gallery li span {
-    position: absolute;
-    left: 8px;
-    bottom: 8px;
-    padding: 3px 8px;
-    border-radius: 6px;
-    background: rgb(0 0 0 / 0.72);
-    color: #fff;
-    font-size: 13px;
-    line-height: 1.3;
-  }
-  .hero-gallery figcaption {
-    margin: 12px 4px 0;
+    padding: 10px 16px 14px;
     font-size: 14px;
+    color: var(--muted);
   }
   .layer-demo {
     margin: 16px 0 0;
@@ -689,12 +652,6 @@ const alternates = [
   }
   .before-after figcaption code {
     white-space: nowrap;
-  }
-  .hero-mark {
-    display: block;
-    width: 72px;
-    height: 72px;
-    margin: 0 0 20px;
   }
   .hero-out {
     text-align: left;
