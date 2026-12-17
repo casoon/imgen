@@ -1,8 +1,12 @@
 ---
 import {
+  AnchorGrid,
   Badge,
   Badges,
+  Band,
   Button,
+  CallToAction,
+  Chapter,
   CodeBlock,
   Faq,
   Features,
@@ -12,6 +16,7 @@ import {
   Section,
   Split,
   StatBand,
+  Statement,
 } from '@casoon/pages-theme/components';
 import Base from '@casoon/pages-theme/layouts/Base.astro';
 import { url } from '@casoon/pages-theme/lib/url';
@@ -158,7 +163,32 @@ const alternates = [
     </p>
   </Quickstart>
 
+  <AnchorGrid
+    heading="Beyond a first image"
+    items={[
+      { label: '01', title: 'Create', body: 'Edit your own photo, split it into layers, make short videos.', href: '#create', tone: 'accent' },
+      { label: '02', title: 'Projects', body: 'Image series from a YAML manifest: plan, apply, review, export.', href: '#projects' },
+      { label: '03', title: 'Control', body: 'Cost estimates, a budget, a model catalog and local runs.', href: '#control' },
+      { label: '04', title: 'Integrate', body: 'Rust library, HTTP API, MCP server, batches and crops.', href: '#integrate' },
+    ]}
+  />
+
+  <Chapter
+    id="create"
+    number="01"
+    eyebrow="Create"
+    title="More than a prompt"
+    lead="Start from your own photo, take it apart into layers, or let it move. Each of these runs at a cloud provider and needs that provider's key."
+    items={[
+      { label: 'Photo editing', href: url('docs/guides/edit-photos/') },
+      { label: 'Layers', href: url('docs/guides/layers/') },
+      { label: 'Videos', href: url('docs/guides/videos/') },
+    ]}
+  />
+
+  <Band tone="sand">
   <Split
+    media="wide"
     eyebrow="Needs GEMINI_API_KEY"
     title="Edit your own photo"
     lead="`--image` hands a photo to Gemini together with a prompt. The model edits the photo: landscape, framing and perspective stay, only what the prompt describes changes, for example summer to winter or a glacier then and now. Without `--width` and `--height` the result keeps the aspect ratio of the photo, with the longer edge at most 2048 px."
@@ -186,6 +216,8 @@ const alternates = [
   </Split>
 
   <Split
+    media="wide"
+    reverse
     eyebrow="Needs GEMINI_API_KEY"
     title="Layers: one photo, several parallax layers"
     lead="`imgen layers` splits an existing photo into an opaque background and one transparent layer per object, using Nano Banana 3 on Gemini. Stacked in the same position the layers give the photo again; moved against each other at different speeds they give a parallax effect on a web page. `--subjects` names 1 to 6 objects; without it the model chooses 3 to 6."
@@ -211,8 +243,10 @@ const alternates = [
       <figcaption>Layers from <code>imgen layers leuchtturm.png --subjects "lighthouse" --size 1K</code>: an opaque background and one transparent layer, about $0.10 in total. The motion is plain CSS.</figcaption>
     </figure>
   </Split>
+  </Band>
 
   <Split
+    media="wide"
     eyebrow="Gemini or Higgsfield"
     title="Short videos"
     lead="`imgen video` makes a short MP4 clip, 3 to 15 seconds for most models, from a prompt and optionally a start image and an end image. Gemini (`gemini-omni-1.2-flash`, the default) takes a prompt alone; Higgsfield offers Seedance and Kling models that work from images. Limits are checked before anything is sent."
@@ -221,7 +255,6 @@ const alternates = [
       '`--estimate` prints the estimate and stops; for Gemini it needs no network.',
       'Start and end images are sent to the provider. Gemini clips always have sound; Higgsfield clips only with `--audio`.',
     ]}
-    reverse
     links={[{ label: 'Videos guide', href: url('docs/guides/videos/') }]}
   >
     <CodeBlock code={commands.video} lang="shell" title="terminal" label="Shell" wrap />
@@ -230,6 +263,25 @@ const alternates = [
       <figcaption>A 3-second clip at 360p made with <code>imgen video</code> and Gemini Omni Flash, sound included (muted until you unmute it); about $0.07.</figcaption>
     </figure>
   </Split>
+
+  <Statement
+    tone="invert"
+    align="center"
+    text="**Plan first, send later.** A project shows which jobs would run, and why a job is blocked, before anything leaves your machine."
+    note="`imgen plan` reads files only. It needs no key and starts nothing."
+  />
+
+  <Chapter
+    id="projects"
+    number="02"
+    eyebrow="Projects"
+    title="Image series from one manifest"
+    lead="For images that belong together, a versioned YAML file replaces single prompts. imgen plans the jobs, runs only what changed, keeps every candidate and exports the ones you pick."
+    items={[
+      { label: 'Project manifest', href: url('docs/reference/project/') },
+      { label: 'Build engine', href: url('docs/reference/build/') },
+    ]}
+  />
 
   <Split
     title="Projects: image series from a YAML manifest"
@@ -273,6 +325,20 @@ const alternates = [
     <CodeBlock code={commands.review} lang="shell" title="terminal" label="Shell" />
   </Split>
 
+  <Chapter
+    id="control"
+    number="03"
+    eyebrow="Control"
+    tone="sand"
+    title="Costs, models and runs on your own machine"
+    lead="Nothing is priced by guesswork: estimates come from your own price list, a budget blocks unknown costs, and the model catalog knows what fits your memory. The local backend sends nothing out."
+    items={[
+      { label: 'Estimates and budget', href: url('docs/reference/build/#estimates-and-budget') },
+      { label: 'Model catalog', href: url('docs/reference/models/') },
+      { label: 'Local worker', href: url('docs/reference/worker-protocol/') },
+    ]}
+  />
+
   <Section
     title="Cost estimates and a budget"
     lead="Run times and cloud costs come from your own measurements and price list. Anything without a matching entry stays unknown, and `--max-cost` blocks cloud jobs whose cost exceeds the limit or is unknown, before anything is sent. The price list in the repository contains example numbers and says so."
@@ -310,6 +376,7 @@ const alternates = [
   </Split>
 
   <Section
+    width="full"
     title="Generated locally on a Mac"
     lead="The six scenes of `examples/local-gallery/imgen.yaml`, built with `--backend local` and committed as WebP. Nothing was sent to a cloud service. The last scene uses the fox image as reference. Prompt and command of each image are in the showcase."
     links={[{ label: 'Showcase', href: url('showcase/') }]}
@@ -334,6 +401,15 @@ const alternates = [
     </ul>
   </Section>
 
+  <Chapter
+    id="integrate"
+    number="04"
+    eyebrow="Integrate"
+    title="Into your own tools and pipelines"
+    lead="Use imgen from Rust, over HTTP or from an MCP client, feed it batches of prompts, and cut every image into the formats you publish."
+  />
+
+  <Band tone="sand">
   <Split
     title="Library, HTTP API and MCP server"
     lead="The crate is a Rust library with a thin binary: `imgen::api` plans and applies a project without a command line. `imgen serve` (HTTP API) and `imgen mcp` (MCP tools over stdio) are Cargo features that the standard binary leaves out. Both work only on projects registered with `--project` and use a cloud backend only when the request names it."
@@ -372,6 +448,7 @@ const alternates = [
   >
     <CodeBlock code={commands.crops} lang="shell" title="terminal" label="Shell" wrap />
   </Split>
+  </Band>
 
   <Section
     title="Made with imgen and Replicate"
@@ -397,6 +474,12 @@ const alternates = [
       }
     </ul>
   </Section>
+
+  <CallToAction
+    title="Make your first image in three steps."
+    href={url('docs/getting-started/quickstart/')}
+    label="Open the quickstart"
+  />
 
   <Faq
     items={[
