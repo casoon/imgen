@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 
+- **Pages:** the project site uses the current shared theme (0.30.3).
 - **Site:** the start page opens with one ship's-deck photo, split with `imgen layers` into sky, sea
   and ship; the layers shift against each other as you scroll or move the mouse. It replaces the
   four lighthouse tiles.
