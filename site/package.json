@@ -22,5 +22,11 @@
     "onlyBuiltDependencies": [
       "esbuild"
     ]
+  },
+  "casoonPagesCheck": {
+    "allowScript": [
+      "/",
+      "/de/"
+    ]
   }
 }
