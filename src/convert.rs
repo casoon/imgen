@@ -84,7 +84,7 @@ fn target(i: usize, job: &PromptJob) -> Result<Target> {
     if job.provider.is_some_and(|p| p != Provider::Replicate) {
         return Err(at(
             "projects build with Replicate or the local backend only; keep using --prompt-file \
-             for Gemini and Higgsfield jobs"
+             for jobs on other providers"
                 .into(),
         ));
     }

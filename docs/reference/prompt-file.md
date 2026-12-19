@@ -15,8 +15,8 @@ required `jobs` array. Anything else is rejected before a request is sent.
 | `out` | string | yes | Output path. Missing directories are created. |
 | `width` | integer | no | Width in pixels. |
 | `height` | integer | no | Height in pixels. |
-| `provider` | string | no | `replicate`, `gemini` or `higgsfield`. |
-| `model` | string | no | Model of the job's provider: `owner/name` on Replicate, a model id on Gemini, an endpoint id on Higgsfield. |
+| `provider` | string | no | `replicate`, `gemini`, `higgsfield`, `fal` or `segmind`. |
+| `model` | string | no | Model of the job's provider: `owner/name` on Replicate, a model id on Gemini, an endpoint id on Higgsfield and fal.ai, a slug on Segmind. |
 | `webp` | number | no | Save as WebP with this quality (0–100). |
 | `crops` | array or string | no | Crop presets/profiles cut from the image (`["og", "pin"]` or `"og,pin"`); `[]` turns `--crops` off for this job. See [Crops](../../guides/crops/#in-a-batch). |
 | `focus` | string | no | Focus of this job's crops (`top`, `50:30`, …). |
@@ -51,11 +51,13 @@ Per job, each value is taken from the first place that sets it:
 The **model** follows the provider of the job: the job's or `defaults`' `model`, then `--model`
 only if the job's provider equals `--provider`, then the provider's default model
 (`black-forest-labs/flux-1.1-pro` on Replicate, `gemini-nano-banana-3` on Gemini,
-`higgsfield-ai/soul/v2/standard` on Higgsfield). A model id belongs to one provider, so
+`higgsfield-ai/soul/v2/standard` on Higgsfield, `fal-ai/flux/dev` on fal.ai, `flux-1.1-pro` on
+Segmind). A model id belongs to one provider, so
 `--model` never reaches a job that runs on another one.
 
 Jobs of several providers can share one batch; each provider used needs its credentials
-(`REPLICATE_API_TOKEN`, `GEMINI_API_KEY`, `HF_API_KEY_ID` and `HF_API_KEY_SECRET`).
+(`REPLICATE_API_TOKEN`, `GEMINI_API_KEY`, `HF_API_KEY_ID` and `HF_API_KEY_SECRET`, `FAL_KEY`,
+`SEGMIND_API_KEY`).
 
 `--out` and the positional prompt are ignored when `--prompt-file` is given.
 

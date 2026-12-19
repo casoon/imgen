@@ -442,7 +442,7 @@ async fn api_failure(resp: reqwest::Response) -> BackendError {
 }
 
 /// Callers always get PNG: re-encode JPEG/WebP deliveries.
-fn ensure_png(bytes: Vec<u8>) -> Result<Vec<u8>, BackendError> {
+pub(super) fn ensure_png(bytes: Vec<u8>) -> Result<Vec<u8>, BackendError> {
     if bytes.starts_with(PNG_MAGIC) {
         return Ok(bytes);
     }

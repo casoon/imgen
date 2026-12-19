@@ -4,12 +4,12 @@ description: What imgen does, what it needs, and how this documentation is organ
 order: 0
 ---
 
-**Status:** in active development. Single prompts and JSON batches run against Replicate, Gemini or
-Higgsfield; projects run against the Replicate API; the local backend is experimental: MFLUX on Apple Silicon has run with FLUX.2 klein 4B,
+**Status:** in active development. Single prompts and JSON batches run against Replicate, Gemini,
+Higgsfield, fal.ai or Segmind; projects run against the Replicate API; the local backend is experimental: MFLUX on Apple Silicon has run with FLUX.2 klein 4B,
 the diffusers engine for NVIDIA has not yet run on real hardware.
 
 imgen is a command-line tool that generates images through the
-[Replicate API](https://replicate.com/), Google's Gemini API or Higgsfield (`--provider`). You pass a
+[Replicate API](https://replicate.com/), Google's Gemini API, Higgsfield, fal.ai or Segmind (`--provider`). You pass a
 prompt, it creates a job, waits for the result and saves the image to disk. A JSON prompt file runs many jobs in one go.
 
 ## What it does

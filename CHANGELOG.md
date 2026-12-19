@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- **CLI:** `--provider fal` runs prompt and batch jobs on fal.ai (default `fal-ai/flux/dev`, key in
+  `FAL_KEY`), `--provider segmind` on Segmind (default `flux-1.1-pro`, key in `SEGMIND_API_KEY`).
+  Details: [Choosing a model](https://casoon.github.io/imgen/docs/guides/models/).
+
 ### Changed
 
 - **Pages:** the project site uses the current shared theme (0.30.3).

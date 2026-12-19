@@ -2,7 +2,7 @@
 name = "imgen"
 version = "0.7.0"
 edition = "2021"
-description = "CLI to generate and edit images, split photos into layers and make short videos with Replicate, Gemini or Higgsfield"
+description = "CLI to generate and edit images, split photos into layers and make short videos with Replicate, Gemini, Higgsfield, fal.ai or Segmind"
 license = "MIT"
 repository = "https://github.com/casoon/imgen"
 keywords = ["image-generation", "replicate", "flux", "cli", "ai"]

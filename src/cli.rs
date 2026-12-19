@@ -17,7 +17,7 @@ use crate::project::export_cmd::ExportArgs;
 use crate::project::review_cmd::{ApproveArgs, RejectArgs, ReviewArgs, SelectArgs};
 use crate::video::VideoArgs;
 
-/// Generate images via Replicate, Gemini or Higgsfield.
+/// Generate images via Replicate, Gemini, Higgsfield, fal.ai or Segmind.
 #[derive(Parser, Debug)]
 #[command(version, about, args_conflicts_with_subcommands = true)]
 pub struct Cli {
@@ -29,13 +29,13 @@ pub struct Cli {
     pub prompt_file: Option<PathBuf>,
 
     /// Cloud provider for prompt and batch jobs (token: REPLICATE_API_TOKEN, GEMINI_API_KEY,
-    /// HF_API_KEY_ID + HF_API_KEY_SECRET).
+    /// HF_API_KEY_ID + HF_API_KEY_SECRET, FAL_KEY, SEGMIND_API_KEY).
     #[arg(long, value_enum, default_value_t = Provider::Replicate)]
     pub provider: Provider,
 
-    /// Model: "owner/name" on Replicate, model id on Gemini, endpoint id on Higgsfield
-    /// [default: black-forest-labs/flux-1.1-pro, gemini-nano-banana-3,
-    /// higgsfield-ai/soul/v2/standard].
+    /// Model: "owner/name" on Replicate, model id on Gemini, endpoint id on Higgsfield and
+    /// fal.ai, model slug on Segmind [default: black-forest-labs/flux-1.1-pro,
+    /// gemini-nano-banana-3, higgsfield-ai/soul/v2/standard, fal-ai/flux/dev, flux-1.1-pro].
     #[arg(long)]
     pub model: Option<String>,
 

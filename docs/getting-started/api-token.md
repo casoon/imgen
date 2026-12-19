@@ -1,11 +1,11 @@
 ---
 title: API token
-description: imgen authenticates with credentials from environment variables - REPLICATE_API_TOKEN, GEMINI_API_KEY or HF_API_KEY_ID and HF_API_KEY_SECRET, depending on the provider.
+description: imgen authenticates with credentials from environment variables - REPLICATE_API_TOKEN, GEMINI_API_KEY, HF_API_KEY_ID and HF_API_KEY_SECRET, FAL_KEY or SEGMIND_API_KEY, depending on the provider.
 order: 2
 ---
 
-The default provider is Replicate; `--provider gemini` and `--provider higgsfield` use the other two
-sections below. Only the credentials of the providers a run uses are needed.
+The default provider is Replicate; `--provider gemini`, `higgsfield`, `fal` and `segmind` use the
+other sections below. Only the credentials of the providers a run uses are needed.
 
 ## Create a token
 
@@ -63,6 +63,24 @@ export HF_API_KEY_SECRET="your_key_secret"
 ```
 
 The API bills a prepaid USD balance of its own, separate from the plans of the Higgsfield website.
+
+## fal.ai
+
+`--provider fal` reads the key from `FAL_KEY`. Create it at
+[fal.ai/dashboard/keys](https://fal.ai/dashboard/keys):
+
+```sh
+export FAL_KEY="your_fal_key"
+```
+
+## Segmind
+
+`--provider segmind` reads the key from `SEGMIND_API_KEY` (it starts with `SG_`). Create it in the
+[Segmind console](https://www.segmind.com/console/api-keys):
+
+```sh
+export SEGMIND_API_KEY="SG_your_key"
+```
 
 ## When it is missing
 
