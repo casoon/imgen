@@ -14,7 +14,7 @@ change.
 | --- | --- |
 | Binary | `imgen`, Rust edition 2021, version 0.7.0 |
 | License | MIT, see `LICENSE` |
-| Provider | Replicate, Gemini or Higgsfield for prompts and batches (`--provider`, default Replicate), credentials from `REPLICATE_API_TOKEN`, `GEMINI_API_KEY`, `HF_API_KEY_ID` and `HF_API_KEY_SECRET`; projects use Replicate or the local backend |
+| Provider | Replicate, Gemini, Higgsfield, fal.ai or Segmind for prompts and batches (`--provider`, default Replicate), credentials from `REPLICATE_API_TOKEN`, `GEMINI_API_KEY`, `HF_API_KEY_ID` and `HF_API_KEY_SECRET`, `FAL_KEY`, `SEGMIND_API_KEY`; projects use Replicate or the local backend |
 | CLI | one positional prompt plus `--prompt-file`, `--provider`, `--model`, `--width`, `--height`, `--out`, `--webp`; see the [CLI reference](../cli/) |
 | Batch format | JSON array of jobs, or `{ "defaults": {...}, "jobs": [...] }`; see the [prompt file format](../prompt-file/) |
 | Dependencies | `clap` (feature `cli`, default), `reqwest` (rustls), `tokio`, `serde`, `serde_json`, `anyhow`, `image`, `webp`, `sha2`, `serde-saphyr`; feature `http-api` adds `hyper`, `hyper-util`, `http-body-util` (already in the tree through `reqwest`) |
@@ -41,7 +41,7 @@ tests for the prompt file parser and the precedence of CLI flags, `defaults` and
 | Arguments, defaults, `--help` text | yes | `examples/help.txt` matches byte for byte |
 | Prompt file: array and object form | yes | unknown job fields are still ignored silently (characterized by a test) |
 | Precedence job, `defaults`, CLI flag, built-in | yes | |
-| Environment | extended | `REPLICATE_API_TOKEN` stays the default; `GEMINI_API_KEY` and `HF_API_KEY_ID`/`HF_API_KEY_SECRET` are read only for their provider |
+| Environment | extended | `REPLICATE_API_TOKEN` stays the default; `GEMINI_API_KEY`, `HF_API_KEY_ID`/`HF_API_KEY_SECRET`, `FAL_KEY` and `SEGMIND_API_KEY` are read only for their provider |
 | Exit codes | yes | `0` all saved, `1` otherwise |
 | Provider request for a given job | yes | fixture test, see `fixtures/replicate-requests.json` |
 | Progress lines on stderr | yes | |

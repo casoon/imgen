@@ -1,4 +1,4 @@
-CLI tool to generate images via Replicate, Gemini or Higgsfield
+CLI to generate and edit images, split photos into layers and make short videos with Replicate, Gemini, Higgsfield, fal.ai or Segmind
 
 Usage: imgen [OPTIONS] [PROMPT]
        imgen <COMMAND>
@@ -31,13 +31,13 @@ Options:
           JSON file containing an array of jobs
 
       --provider <PROVIDER>
-          Cloud provider for prompt and batch jobs (token: REPLICATE_API_TOKEN, GEMINI_API_KEY, HF_API_KEY_ID + HF_API_KEY_SECRET)
+          Cloud provider for prompt and batch jobs (token: REPLICATE_API_TOKEN, GEMINI_API_KEY, HF_API_KEY_ID + HF_API_KEY_SECRET, FAL_KEY, SEGMIND_API_KEY)
           
           [default: replicate]
-          [possible values: replicate, gemini, higgsfield]
+          [possible values: replicate, gemini, higgsfield, fal, segmind]
 
       --model <MODEL>
-          Model: "owner/name" on Replicate, model id on Gemini, endpoint id on Higgsfield [default: black-forest-labs/flux-1.1-pro, gemini-nano-banana-3, higgsfield-ai/soul/v2/standard]
+          Model: "owner/name" on Replicate, model id on Gemini, endpoint id on Higgsfield and fal.ai, model slug on Segmind [default: black-forest-labs/flux-1.1-pro, gemini-nano-banana-3, higgsfield-ai/soul/v2/standard, fal-ai/flux/dev, flux-1.1-pro]
 
       --image <PATH>
           Input photo(s) the model edits or uses as reference (repeatable; Gemini only). Without --width/--height the result keeps the first photo's aspect ratio, at most 2048 px

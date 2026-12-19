@@ -4,13 +4,13 @@ imgen is a command-line tool for images and short videos. It generates images fr
 edits your own photo with a prompt, splits a photo into a background and transparent object layers,
 and makes short MP4 clips from a prompt or a start image. It also crops one master image into many
 formats and builds image series from a YAML manifest. Generation runs at a cloud provider (Replicate,
-Google Gemini or Higgsfield, chosen with `--provider`) or, for projects, with local models (experimental); images
+Google Gemini, Higgsfield, fal.ai or Segmind, chosen with `--provider`) or, for projects, with local models (experimental); images
 are saved as PNG or WebP.
 
 **Website and documentation:** [casoon.github.io/imgen](https://casoon.github.io/imgen/)
 
-**Status:** in active development. Single prompts and JSON batches run against Replicate, Gemini or
-Higgsfield (one batch can mix them). Projects run against Replicate or the local backend, which is
+**Status:** in active development. Single prompts and JSON batches run against Replicate, Gemini,
+Higgsfield, fal.ai or Segmind (one batch can mix them). Projects run against Replicate or the local backend, which is
 experimental: MFLUX on Apple Silicon has run with FLUX.2 klein 4B, the diffusers engine for NVIDIA
 has not yet run on real hardware.
 
@@ -19,7 +19,7 @@ has not yet run on real hardware.
 - **Generate images:** `imgen "A sunset over the ocean" --out sunset.png`, or a JSON
   prompt file with shared defaults. Default provider: Replicate, default model
   [black-forest-labs/flux-1.1-pro](https://replicate.com/black-forest-labs/flux-1.1-pro).
-  Providers: `--provider replicate|gemini|higgsfield`. Each needs an account and its own key in
+  Providers: `--provider replicate|gemini|higgsfield|fal|segmind`. Each needs an account and its own key in
   the environment (see [Setup](#setup)); on macOS imgen also reads the key from the keychain when
   the variable is unset.
 - **Edit your own photo:** `--image foto.jpg` lets Gemini change your own photo (summer to winter,
@@ -91,6 +91,13 @@ As with Gemini, the closest allowed aspect ratio and the resolution tier are cho
 `--width` and `--height`, so the pixel size is what Higgsfield delivers for them. Results that are
 not PNG are converted to PNG, and WebP is converted locally. Reference images are not supported.
 
+### fal.ai (`--provider fal`) and Segmind (`--provider segmind`)
+
+fal.ai takes any endpoint id (default `fal-ai/flux/dev`), Segmind any model slug (default
+`flux-1.1-pro`). The FLUX models of both get the exact size, seed and steps; other models only the
+prompt, size and seed. Details and size limits:
+[Choosing a model](https://casoon.github.io/imgen/docs/guides/models/).
+
 ## Installation
 
 ### Installer (macOS, Linux, Windows)
@@ -158,6 +165,12 @@ export GEMINI_API_KEY="your_ai_studio_key"
 # Higgsfield (--provider higgsfield): key id and secret from console.higgsfield.ai
 export HF_API_KEY_ID="your_key_id"
 export HF_API_KEY_SECRET="your_key_secret"
+
+# fal.ai (--provider fal)
+export FAL_KEY="your_fal_key"
+
+# Segmind (--provider segmind)
+export SEGMIND_API_KEY="SG_your_key"
 ```
 
 - **Gemini:** image output has no free tier; it needs the paid Gemini API tier. Google AI Pro and
@@ -190,9 +203,11 @@ imgen "A cat in space" --model stability-ai/sdxl --out cat.png
 ```bash
 imgen "A cat in space" --provider gemini --out cat.png
 imgen "A cat in space" --provider higgsfield --model z-image/turbo --out cat.png
+imgen "A cat in space" --provider fal --model fal-ai/flux/schnell --out cat.png
+imgen "A cat in space" --provider segmind --out cat.png
 ```
 
-`--provider replicate|gemini|higgsfield` (default `replicate`) applies to single prompts and
+`--provider replicate|gemini|higgsfield|fal|segmind` (default `replicate`) applies to single prompts and
 batches. Without `--model`, each provider uses its own default model.
 
 ### Batch mode
@@ -338,7 +353,7 @@ Arguments:
 
 Options:
       --prompt-file <FILE>  JSON file with jobs
-      --provider <PROVIDER> Cloud provider: replicate, gemini, higgsfield [default: replicate]
+      --provider <PROVIDER> Cloud provider: replicate, gemini, higgsfield, fal, segmind [default: replicate]
       --model <MODEL>       Model for the provider [default: the provider's default model]
       --width <WIDTH>       Output width in pixels [default: 1024]
       --height <HEIGHT>     Output height in pixels [default: 768]
@@ -411,7 +426,7 @@ imgen handles Replicate API rate limits automatically:
 
 - On HTTP `429 Too Many Requests`, the `Retry-After` header is respected (fallback: 10 seconds).
 - Up to 5 retries per request before giving up.
-- Each image generation on Replicate times out after 120 seconds of polling (poll interval: 2 seconds). Higgsfield polls for up to 300 seconds; Gemini answers in one request with a 300-second HTTP timeout.
+- Each image generation on Replicate times out after 120 seconds of polling (poll interval: 2 seconds). Higgsfield, fal.ai and Segmind poll for up to 300 seconds; Gemini answers in one request with a 300-second HTTP timeout.
 
 ## JSON schema
 
@@ -419,7 +434,7 @@ imgen handles Replicate API rate limits automatically:
 
 | Field    | Type   | Description                                       |
 |----------|--------|---------------------------------------------------|
-| `provider` | string | `replicate`, `gemini` or `higgsfield` for all jobs |
+| `provider` | string | `replicate`, `gemini`, `higgsfield`, `fal` or `segmind` for all jobs |
 | `model`  | string | Model for all jobs                                |
 | `width`  | u32    | Default width for all jobs                        |
 | `height` | u32    | Default height for all jobs                       |

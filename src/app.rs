@@ -8,9 +8,11 @@ use clap::Parser;
 use reqwest::Client;
 
 use crate::api::{local_runtime, replicate_runtime};
+use crate::backend::fal::FalBackend;
 use crate::backend::gemini::GeminiBackend;
 use crate::backend::higgsfield::HiggsfieldBackend;
 use crate::backend::replicate::ReplicateBackend;
+use crate::backend::segmind::SegmindBackend;
 use crate::backend::{
     run_job_with_consent, BackendError, Capabilities, GenerationRequest, ImageBackend, JobHandle,
     JobStatus, Locality, OutputFormat, PollOptions, Provider,
@@ -32,7 +34,7 @@ fn poll(provider: Provider) -> PollOptions {
             interval: Duration::from_secs(2),
             timeout: Duration::from_secs(120),
         },
-        Provider::Higgsfield => PollOptions {
+        Provider::Higgsfield | Provider::Fal | Provider::Segmind => PollOptions {
             interval: Duration::from_secs(3),
             timeout: Duration::from_secs(300),
         },
@@ -44,6 +46,8 @@ enum AnyBackend {
     Replicate(ReplicateBackend),
     Gemini(GeminiBackend),
     Higgsfield(HiggsfieldBackend),
+    Fal(FalBackend),
+    Segmind(SegmindBackend),
 }
 
 impl AnyBackend {
@@ -59,7 +63,9 @@ impl AnyBackend {
         // Gemini returns the image in the response to one long request (4K and 8K take minutes).
         let timeout = match provider {
             Provider::Gemini => Duration::from_secs(300),
-            Provider::Replicate | Provider::Higgsfield => Duration::from_secs(30),
+            Provider::Replicate | Provider::Higgsfield | Provider::Fal | Provider::Segmind => {
+                Duration::from_secs(30)
+            }
         };
         let client = Client::builder()
             .timeout(timeout)
@@ -76,6 +82,10 @@ impl AnyBackend {
                 secret("HF_API_KEY_ID")?,
                 secret("HF_API_KEY_SECRET")?,
             )),
+            Provider::Fal => Self::Fal(FalBackend::new(client, secret("FAL_KEY")?)),
+            Provider::Segmind => {
+                Self::Segmind(SegmindBackend::new(client, secret("SEGMIND_API_KEY")?))
+            }
         })
     }
 }
@@ -86,6 +96,8 @@ macro_rules! each_backend {
             AnyBackend::Replicate($b) => $body,
             AnyBackend::Gemini($b) => $body,
             AnyBackend::Higgsfield($b) => $body,
+            AnyBackend::Fal($b) => $body,
+            AnyBackend::Segmind($b) => $body,
         }
     };
 }

@@ -6,7 +6,7 @@ order: 1
 
 ## Set the provider
 
-`--provider replicate|gemini|higgsfield` chooses the cloud provider for prompt and batch jobs; the
+`--provider replicate|gemini|higgsfield|fal|segmind` chooses the cloud provider for prompt and batch jobs; the
 default is `replicate`. Each provider has its own credentials, see
 [API token](../../getting-started/api-token/), and its own default model. In a prompt file,
 `provider` can be set per job or in `defaults`.
@@ -24,7 +24,8 @@ imgen "A cat in space" --model stability-ai/sdxl --out cat.png
 ```
 
 Without `--model`, imgen uses the provider's default: `black-forest-labs/flux-1.1-pro` on Replicate,
-`gemini-nano-banana-3` on Gemini, `higgsfield-ai/soul/v2/standard` on Higgsfield. In a prompt file,
+`gemini-nano-banana-3` on Gemini, `higgsfield-ai/soul/v2/standard` on Higgsfield, `fal-ai/flux/dev`
+on fal.ai, `flux-1.1-pro` on Segmind. In a prompt file,
 set `model` in `defaults` or on a single job; see [Batch mode](../batch-mode/). In a batch,
 `--model` applies only to jobs whose provider equals `--provider`.
 
@@ -86,6 +87,22 @@ As with Gemini, imgen sends the closest allowed aspect ratio of the model and th
 for the longer side, so the pixel size is what Higgsfield delivers for them. A download that is not PNG is
 converted to PNG; WebP is converted locally. Reference images are not supported. Higgsfield jobs
 are polled for up to 300 seconds.
+
+## fal.ai models
+
+Any fal.ai endpoint id works, as in the fal.ai URL (`fal-ai/flux/dev`, the default). For
+`fal-ai/flux/dev`, `fal-ai/flux/schnell` and `fal-ai/flux-pro/v1.1` imgen sends the exact
+`--width` x `--height`, PNG output, `--seed` and (not on FLUX Pro) the step count. Other endpoints
+get only the prompt, the size and the seed. Reference images are not supported. Jobs are polled for
+up to 300 seconds.
+
+## Segmind models
+
+Models are Segmind slugs (`flux-1.1-pro`, the default). For `flux-1.1-pro` the size is rounded to a
+multiple of 16 and must lie between 256 and 1440 px per side; `flux-schnell` takes 128 to 2048 px
+and 1 to 8 steps. Other slugs get only the prompt, width, height and seed. A download that is not
+PNG is converted to PNG; WebP is converted locally. Reference images are not supported. Jobs are
+polled for up to 300 seconds.
 
 ## Projects
 
