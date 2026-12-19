@@ -691,4 +691,13 @@ const alternates = [
     height: auto;
     border-radius: var(--r-card);
   }
+  /* On a phone, code in captions wraps like the text around it. */
+  @media (max-width: 640px) {
+    .layer-demo figcaption code,
+    .video-demo figcaption code,
+    .before-after figcaption code {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
 </style>
